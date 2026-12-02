@@ -129,6 +129,13 @@ install_zeromount() {
   # hook. Android kernels build as GNU89 with declaration-after-statement
   # promoted to an error, so normalize that known combined-feature layout.
   repair_zeromount_stat_declaration fs/stat.c
+  # On the 5.10 tree, ZeroMount can place the existing prototype below a
+  # SUSFS caller when the vendor statfs layout differs from the patch base.
+  local statfs_decl='extern int susfs_sus_kstat_spoof_vfs_statfs(struct inode *inode, struct kstatfs *buf, bool *is_fuse);'
+  if [[ "$gki_tag" == android13-5.10 ]] && grep -Fxq "$statfs_decl" fs/statfs.c; then
+    sed -i '/^extern int susfs_sus_kstat_spoof_vfs_statfs(/d' fs/statfs.c
+    insert_line_before_first_match fs/statfs.c '#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT' "$statfs_decl"
+  fi
 
   if find . -type f -name '*.rej' -print -quit | grep -q .; then
     echo "::error::ZeroMount integration left patch reject files."

@@ -7,15 +7,30 @@ apply_ksu_uapi_backports() {
   local uapi_header dispatch_file
 
   case "$KSU_TYPE" in
-    BakaSU-with-susfs|BakaSU-with-susfs-nomount|BakaSU-with-susfs-zeromount)
+    BakaSU-with-susfs-zeromount)
       patch_name=bakasu-susfs-uapi5.patch
       expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e
       expected_uapi=5
       ;;
-    SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)
+    SukiSU-Ultra-with-susfs-zeromount-KPM)
       patch_name=sukisu-susfs-uapi6.patch
       expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93
       expected_uapi=6
+      ;;
+    BakaSU-with-susfs|BakaSU-with-susfs-nomount|KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM)
+      uapi_header="$repo_dir/uapi/supercall.h"
+      [[ -f "$uapi_header" ]] || uapi_header="$repo_dir/kernel/include/uapi/supercall.h"
+      if ! grep -Eq '^#define KERNEL_SU_UAPI_VERSION 6$|KERNEL_SU_UAPI_VERSION = 6;' "$uapi_header"; then
+        echo "::error::$KSU_TYPE does not expose the expected native manager UAPI 6."
+        return 1
+      fi
+      KSU_UAPI_VERSION=6
+      KSU_UAPI_PATCH_SHA256=""
+      export KSU_UAPI_VERSION KSU_UAPI_PATCH_SHA256
+      if [[ -n "${GITHUB_ENV:-}" ]]; then
+        printf 'KSU_UAPI_VERSION=%s\nKSU_UAPI_PATCH_SHA256=\n' "$KSU_UAPI_VERSION" >> "$GITHUB_ENV"
+      fi
+      return 0
       ;;
     *) return 0 ;;
   esac

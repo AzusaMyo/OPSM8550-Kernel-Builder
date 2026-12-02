@@ -65,10 +65,10 @@ GITHUB_SERVER_URL="${GITHUB_SERVER_URL:-https://github.com}"
 GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-local/OPSM8550-Kernel-Builder}"
 GITHUB_RUN_ID="${GITHUB_RUN_ID:-local}"
 GITHUB_SHA="${GITHUB_SHA:-local}"
-MAGISK_TOOLS_VERSION="${MAGISK_TOOLS_VERSION:-30.7}"
-MAGISK_APK_URL="${MAGISK_APK_URL:-https://github.com/topjohnwu/Magisk/releases/download/v30.7/Magisk-v30.7.apk}"
-MAGISK_APK_SHA256="${MAGISK_APK_SHA256:-e0d32d2123532860f97123d927b1bb86c4e08e6fd8a48bfc6b5bee0afae9ebd5}"
-MAGISKBOOT_ARM64_SHA256="${MAGISKBOOT_ARM64_SHA256:-d7440e2cd89899426e809554bf793baef9804ccbe5a52ce34a8b6242725d3c77}"
+MAGISK_TOOLS_VERSION="${MAGISK_TOOLS_VERSION:-31.1}"
+MAGISK_APK_URL="${MAGISK_APK_URL:-https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk}"
+MAGISK_APK_SHA256="${MAGISK_APK_SHA256:-89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7}"
+MAGISKBOOT_ARM64_SHA256="${MAGISKBOOT_ARM64_SHA256:-97e9ec75731103d31c9e1effca7a50c6444309ce8f78c2ec27e9fe721da4bb54}"
 MAGISK_BUSYBOX_ARM64_SHA256="${MAGISK_BUSYBOX_ARM64_SHA256:-4d60ab3f5a59ebb2ca863f2f514e6924401b581e9b64f602665c008177626651}"
 MAGISK_APK_PATH="${MAGISK_APK_PATH:-}"
 
@@ -158,7 +158,7 @@ if [[ "$KPM_ENABLED" == true ]]; then
   prepare_anykernel_arm64_toolset "AnyKernel3/tools"
   ANYKERNEL_BUSYBOX_ABI="arm64"
   ARM64_TOOLSET_REQUIRED=true
-elif [[ "$PROFILE_ID" == sm8650-oneplus12-crdroid ]]; then
+elif [[ "$SOC" == sm8650 ]]; then
   install_anykernel_arm64_magiskboot \
     "$MAGISK_APK_URL" \
     "$MAGISK_APK_SHA256" \
@@ -201,6 +201,7 @@ jq -n \
   --argjson kpm_enabled "$KPM_ENABLED" \
   --arg kpm_patch_version "$([[ "$KPM_ENABLED" == true ]] && echo "$KPM_PATCH_VERSION" || true)" \
   --arg kpm_tools_sha256 "$([[ "$KPM_ENABLED" == true ]] && echo "$KPM_TOOLS_SHA256" || true)" \
+  --arg kpm_payload_commit "$([[ "$KPM_ENABLED" == true ]] && echo "$KPM_PAYLOAD_COMMIT" || true)" \
   --arg kpm_payload_sha256 "$([[ "$KPM_ENABLED" == true ]] && echo "$KPM_PAYLOAD_SHA256" || true)" \
   --arg ksu_repo "$KSU_REPO" \
   --arg ksu_ref "$KSU_REF" \
@@ -252,6 +253,7 @@ jq -n \
     kpm_enabled: $kpm_enabled,
     kpm_patch_version: $kpm_patch_version,
     kpm_tools_sha256: $kpm_tools_sha256,
+    kpm_payload_commit: $kpm_payload_commit,
     kpm_payload_sha256: $kpm_payload_sha256,
     kernelsu_repository: $ksu_repo,
     kernelsu_ref: $ksu_ref,

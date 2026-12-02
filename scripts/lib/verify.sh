@@ -7,6 +7,25 @@ verify_kpm_source_integration() {
   local ksu_kernel_dir="$1"
   local kpm_object
 
+  if [[ "$KSU_TYPE" == *KPM && "$KSU_TYPE" != *zeromount* ]]; then
+    local wiring="$ksu_kernel_dir/Kbuild"
+    local resolver="$ksu_kernel_dir/infra/symbol_resolver.c"
+    if [[ -f "$ksu_kernel_dir/ksu.c" ]]; then
+      wiring="$ksu_kernel_dir/ksu.c"
+      resolver="$ksu_kernel_dir/downstream/kallsyms_common.h"
+    fi
+    grep -Eq '^[[:space:]]*config KPM$' "$ksu_kernel_dir/Kconfig" || return 1
+    for kpm_object in compact kpm super_access; do
+      test -s "$ksu_kernel_dir/extension/kpm/$kpm_object.c" || return 1
+      grep -Eq "extension/kpm/$kpm_object\.(o|c)([[:space:]]|\"|$)" "$wiring" || return 1
+    done
+    grep -Fxq '#define SUKISU_KPM_ABI_VERSION 2' "$ksu_kernel_dir/extension/kpm/bridge.h" || return 1
+    grep -Fq 'sukisu_kpm_bridge' "$ksu_kernel_dir/extension/kpm/kpm.c" || return 1
+    grep -Fq 'find_kernel_symbol_exact' "$resolver" || return 1
+    printf 'sukisu_commit=%s\nkpm_bridge_abi=2\n' "$KSU_COMMIT" | tee kpm-source-proof.txt
+    return
+  fi
+
   test -f "${ksu_kernel_dir}/kpm/kpm.c" || {
     echo "::error::SukiSU KPM loader source is missing at ${ksu_kernel_dir}/kpm/kpm.c."
     exit 1
@@ -61,6 +80,24 @@ verify_kpm_binary_presence() {
   local object_file="out/${KSU_DRIVER_DIR:?}/kernelsu/kpm/kpm.o"
   local resolver_object="out/${KSU_DRIVER_DIR}/kernelsu/infra/symbol_resolver.o"
   local llvm_nm="${CLANG_ROOT:?}/llvm-nm"
+
+  if [[ "$KSU_TYPE" == *KPM && "$KSU_TYPE" != *zeromount* ]]; then
+    local compiled_symbols
+    object_file="out/${KSU_DRIVER_DIR}/kernelsu/extension/kpm/kpm.o"
+    if [[ -f "$KSU_KERNEL_DIR/ksu.c" ]]; then
+      object_file="out/${KSU_DRIVER_DIR}/kernelsu/ksu.o"
+    fi
+    compiled_symbols="$("$llvm_nm" --defined-only "$object_file")" || return 1
+    if ! grep -Eq '[[:space:]][Tt][[:space:]]+sukisu_kpm_bridge([.$][^[:space:]]*)?$' <<< "$compiled_symbols"; then
+      echo "::error::Compiled SukiSU Nova KPM bridge is missing from $object_file."
+      return 1
+    fi
+    {
+      printf 'kernel_commit=%s\nsukisu_commit=%s\nkpm_bridge_abi=2\n' "$KERNEL_COMMIT" "$KSU_COMMIT"
+      grep -E '[[:space:]]sukisu_kpm_bridge([.$][^[:space:]]*)?$' <<< "$compiled_symbols"
+    } | tee kpm-proof.txt
+    return
+  fi
 
   # The composite kernelsu.o is an LTO intermediate. GNU nm cannot reliably
   # report its LLVM symbols even though the final vmlinux resolves their users.

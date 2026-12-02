@@ -31,6 +31,7 @@ resolve_build_profile() {
   # override those defaults without complicating the common resolver path.
   KERNEL_REPO_OVERRIDE=""
   REQUIRED_KERNEL_BRANCH=""
+  RECOMMENDED_KERNEL_BRANCH=""
   MODULES_REPO_OVERRIDE=""
   MODULES_BRANCH_OVERRIDE=""
   KERNEL_MAKE_FLAGS=""
@@ -60,6 +61,7 @@ resolve_build_profile() {
       ;;
     "SM8450 | OnePlus 10 Pro | OnePlus official")
       PROFILE_ID="sm8450-oneplus10pro-official"
+      RECOMMENDED_KERNEL_BRANCH="oneplus/sm8450_b_16.0_oneplus_10_pro"
       SOC="sm8450"
       TARGET_NAME="OnePlus 10 Pro"
       DEVICE_CODENAMES="negroni"
@@ -78,6 +80,7 @@ resolve_build_profile() {
       ;;
     "SM8550 | OnePlus 11 | OnePlus official")
       PROFILE_ID="sm8550-oneplus11-official"
+      RECOMMENDED_KERNEL_BRANCH="oneplus/sm8550_b_16.0.0_oneplus_11"
       SOC="sm8550"
       TARGET_NAME="OnePlus 11"
       DEVICE_CODENAMES="salami"
@@ -139,6 +142,7 @@ resolve_build_profile() {
       ;;
     "SM8650 | OnePlus 12 | OnePlus official")
       PROFILE_ID="sm8650-oneplus12-official"
+      RECOMMENDED_KERNEL_BRANCH="oneplus/sm8650_b_16.0.0_oneplus12"
       SOC="sm8650"
       TARGET_NAME="OnePlus 12"
       DEVICE_CODENAMES="waffle"
@@ -372,12 +376,12 @@ su_session_compatible_susfs_commit() {
   esac
 }
 
-kernelsu_next_susfs_commit() {
+susfs_v24_commit() {
   case "$1" in
-    gki-android13-5.10) echo d480b312d650601888550529695706f4a112e29e ;;
-    gki-android13-5.15) echo c1d1da42b74771944207ec45aaceff9c57e84985 ;;
-    gki-android14-5.15) echo a293ab199ff84b7482d57ece06b4199411cd5c01 ;;
-    gki-android14-6.1) echo f76b81f2a6bf98e4029cc0c823c054edbec29803 ;;
+    gki-android13-5.10) echo b586b0bee63c2421674902b31d51837fa7851b2c ;;
+    gki-android13-5.15) echo 8b02ad4203a915c9f938957ba3b0394365a89fc8 ;;
+    gki-android14-5.15) echo 07114f9b392cdf18bb456015ecef9de3a2975988 ;;
+    gki-android14-6.1) echo a5baf90df53511ea60629f079e328fa05e1f2a38 ;;
     *) echo "::error::No KernelSU-Next-compatible SUSFS revision for $1" >&2; return 1 ;;
   esac
 }

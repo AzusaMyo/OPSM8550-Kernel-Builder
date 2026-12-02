@@ -72,6 +72,14 @@ jobs:
           - integration: BakaSU + SUSFS + ZeroMount (experimental)
             profile: SM8550 | OnePlus 11 / 12R | crDroid
           - integration: No root changes
+            profile: SM8450 | OnePlus 10 Pro | OnePlus official
+          - integration: No root changes
+            profile: SM8550 | OnePlus 11 | OnePlus official
+          - integration: No root changes
+            profile: SM8650 | OnePlus 12 | OnePlus official
+          - integration: SukiSU Ultra + KPM (experimental)
+            profile: SM8550 | OnePlus 11 / 12R | crDroid
+          - integration: No root changes
             profile: SM8550 | OnePlus 11 | LunarisOS
           - integration: No root changes
             profile: SM8550 | OnePlus 12R | Lunaris-AOSP
@@ -110,6 +118,7 @@ jobs:
             clang \
             dwarves \
             flex \
+            libdw-dev \
             libelf-dev \
             libssl-dev \
             lld \

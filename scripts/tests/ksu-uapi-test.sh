@@ -30,9 +30,9 @@ for variant in BakaSU SukiSU; do
     KSU_TYPE=BakaSU-with-susfs-zeromount
     expected=5
   else
-    source="${UAPI_TEST_SUKISU_SOURCE:-https://github.com/SukiSU-Ultra/SukiSU-Ultra.git}"
+    source="${UAPI_TEST_SUKISU_SOURCE:-https://github.com/SukiSU-Nova/SukiSU-Nova.git}"
     commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93
-    KSU_TYPE=SukiSU-Ultra-with-susfs-nomount-KPM
+    KSU_TYPE=SukiSU-Ultra-with-susfs-zeromount-KPM
     expected=6
   fi
   KSU_REPO_DIR="$fixture/$variant"

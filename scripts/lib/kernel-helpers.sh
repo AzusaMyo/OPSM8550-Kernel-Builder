@@ -145,6 +145,16 @@ repair_extract_cert_key_pass_guard() {
   echo "[+] Repaired the legacy extract-cert key_pass guard regression."
 }
 
+# On C23 libc headers, strchr() preserves the const qualifier of its input.
+# The legacy libbpf path scanner only reads the returned pointer.
+repair_libbpf_strchr_qualifier() {
+  local source=tools/lib/bpf/libbpf.c
+
+  [[ -f "$source" ]] || return 0
+  grep -Fq "next_path = strchr(s, ':');" "$source" || return 0
+  sed -i -E 's/^([[:space:]]+)char \*next_path;$/\1const char *next_path;/' "$source"
+}
+
 kernelsu_kconfig_source_path() {
   local driver_dir="$1"
   echo "${driver_dir}/kernelsu/Kconfig"
@@ -208,6 +218,9 @@ enable_susfs_configs() {
     CONFIG_KSU_SUSFS_OPEN_REDIRECT
   if [[ "$KSU_TYPE" == SukiSU-Ultra-with-susfs* ]]; then
     enable_config_values "$config_file" CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+    if [[ "$KSU_TYPE" != *zeromount* ]]; then
+      enable_config_values "$config_file" CONFIG_KSU_SUSFS_INLINE_HOOK
+    fi
   else
     disable_config_values "$config_file" CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
   fi

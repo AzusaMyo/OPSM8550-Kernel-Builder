@@ -105,7 +105,7 @@ grep -Fq 'GIT_TERMINAL_PROMPT=0 git -C "$repo_dir" fetch' "$GIT_HELPERS_SCRIPT" 
   || fail "git fetch must not wait for credentials in CI"
 grep -Fq 'ANYKERNEL_REPO="https://github.com/osm0sis/AnyKernel3.git"' "$RESOLVER_SCRIPT" \
   || fail "resolver must use the canonical live AnyKernel3 repository"
-grep -Fq 'ANYKERNEL_COMMIT="020dfeccf9d7e962a48400fc94d3e451df92eead"' "$RESOLVER_SCRIPT" \
+grep -Fq 'ANYKERNEL_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"' "$RESOLVER_SCRIPT" \
   || fail "resolver must pin the tested AnyKernel3 revision"
 grep -Fq 'sanitize_cached_anykernel_checkout AnyKernel3' "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "AnyKernel packaging must sanitize a restored checkout"
@@ -589,8 +589,8 @@ for finasu_choice in 'FinaSU + SUSFS (experimental)' 'FinaSU + NoMount (experime
 done
 
 for mount_variant in NoMount ZeroMount; do
-  expected_driver=39b15dead6fa806cb3582f866b081fa1d9e1c9e4
-  expected_susfs="$(kernelsu_next_susfs_commit gki-android14-5.15)"
+  expected_driver=8da1b1a82557713259cf3db221618b00d12fa1f5
+  expected_susfs="$(susfs_v24_commit gki-android14-5.15)"
   expected_floor=2.4.0
   if [[ "$mount_variant" == ZeroMount ]]; then
     expected_driver=83349468baf83112f7ed327d6f41ed443f443058
@@ -756,25 +756,26 @@ for suki_preset in \
   GITHUB_OUTPUT="$RESOLVER_FIXTURE_DIR/output" \
   GITHUB_STEP_SUMMARY="$RESOLVER_FIXTURE_DIR/summary" \
     bash "$RESOLVER_SCRIPT" > "$RESOLVER_FIXTURE_DIR/log"
-  if [[ "${suki_preset,,}" == *susfs* ]]; then
-    grep -Fxq 'SUSFS_MIN_VERSION=2.3.0' "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset lost the SUSFS v2.3.0 version floor"
-    grep -Fxq "SUSFS_COMMIT=$(su_session_compatible_susfs_commit gki-android14-5.15)" \
-      "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset lost the updated SUSFS pin"
-  fi
-  if [[ "$suki_preset" == ReSukiSU* && "${suki_preset,,}" == *susfs* ]]; then
-    grep -Fxq 'KSU_COMMIT=fa8311f632a215b5381ec644627c6198d1e8a13e' "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset lost its compatible ReSukiSU pin"
-  elif [[ "$suki_preset" == *SUSFS* ]]; then
-    grep -Fxq 'KSU_COMMIT=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93' "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset lost its compatible SukiSU pin"
-  else
-    grep -Fxq 'KSU_REF=main' "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset must track main"
-    grep -Fxq 'KSU_COMMIT=1111111111111111111111111111111111111111' "$RESOLVER_FIXTURE_DIR/env" \
-      || fail "$suki_preset must resolve the current upstream commit"
-  fi
+  case "$suki_preset" in
+    *ZeroMount*)
+      grep -Fxq 'SUSFS_MIN_VERSION=2.3.0' "$RESOLVER_FIXTURE_DIR/env"
+      grep -Fxq "SUSFS_COMMIT=$(su_session_compatible_susfs_commit gki-android14-5.15)" "$RESOLVER_FIXTURE_DIR/env"
+      ;;
+    *SUSFS*|*susfs*)
+      grep -Fxq 'SUSFS_MIN_VERSION=2.4.0' "$RESOLVER_FIXTURE_DIR/env"
+      grep -Fxq "SUSFS_COMMIT=$(susfs_v24_commit gki-android14-5.15)" "$RESOLVER_FIXTURE_DIR/env"
+      ;;
+  esac
+  case "$suki_preset" in
+    ReSukiSU*ZeroMount*) expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e ;;
+    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=44011d7bfb16c2a1fce585c4614128b8f10e780b ;;
+    ReSukiSU) expected_commit=1111111111111111111111111111111111111111 ;;
+    *ZeroMount*) expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93 ;;
+    *SUSFS*) expected_commit=5a3ec4145059ed2c4f22c70a16a28a616e104c33 ;;
+    *) expected_commit=c60f21b9e00e35e898f8d21e0612465b76b9beec ;;
+  esac
+  grep -Fxq "KSU_COMMIT=$expected_commit" "$RESOLVER_FIXTURE_DIR/env" \
+    || fail "$suki_preset did not resolve the expected driver commit"
 done
 
 # Exercise the real resolver with deterministic refs, including legacy inputs.
@@ -820,15 +821,20 @@ done
         grep -Fxq 'KSU_REPO=https://github.com/Baka-SU/BakaSU.git' "$BAKASU_RESOLVER_FIXTURE/env" \
           || fail "resolver did not use the canonical BakaSU repository"
         if [[ "$KSU_TYPE" == *susfs* ]]; then
-          grep -Fxq 'SUSFS_MIN_VERSION=2.3.0' "$BAKASU_RESOLVER_FIXTURE/env" \
-            || fail "resolver lost the SUSFS v2.3.0 version floor"
-          grep -Fxq 'KSU_COMMIT=fa8311f632a215b5381ec644627c6198d1e8a13e' "$BAKASU_RESOLVER_FIXTURE/env" \
-            || fail "resolver lost the compatible BakaSU SUSFS pin"
-          grep -Fxq "SUSFS_REF=${bakasu_susfs_refs[$target]}" "$BAKASU_RESOLVER_FIXTURE/env" \
-            || fail "resolver chose the wrong BakaSU SUSFS branch"
-          grep -Fxq "SUSFS_COMMIT=$(su_session_compatible_susfs_commit "${bakasu_susfs_refs[$target]}")" \
-            "$BAKASU_RESOLVER_FIXTURE/env" \
-            || fail "resolver lost the matching BakaSU SUSFS ABI pin"
+          susfs_ref="${bakasu_susfs_refs[$target]}"
+          if [[ "$KSU_TYPE" == *zeromount ]]; then
+            expected_version=2.3.0
+            expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e
+            expected_susfs="$(su_session_compatible_susfs_commit "$susfs_ref")"
+          else
+            expected_version=2.4.0
+            expected_commit=44011d7bfb16c2a1fce585c4614128b8f10e780b
+            expected_susfs="$(susfs_v24_commit "$susfs_ref")"
+          fi
+          grep -Fxq "SUSFS_MIN_VERSION=$expected_version" "$BAKASU_RESOLVER_FIXTURE/env"
+          grep -Fxq "KSU_COMMIT=$expected_commit" "$BAKASU_RESOLVER_FIXTURE/env"
+          grep -Fxq "SUSFS_REF=$susfs_ref" "$BAKASU_RESOLVER_FIXTURE/env"
+          grep -Fxq "SUSFS_COMMIT=$expected_susfs" "$BAKASU_RESOLVER_FIXTURE/env"
           if grep -Fq 'https://gitlab.com/simonpunk/susfs4ksu.git' "$BAKASU_RESOLVER_FIXTURE/git.log"; then
             fail "pinned BakaSU SUSFS presets must not resolve the latest SUSFS branch"
           fi
@@ -1265,6 +1271,7 @@ EOF
 chmod +x "$KPM_VERIFY_FIXTURE/toolchain/llvm-nm"
 (
   cd "$KPM_VERIFY_FIXTURE"
+  KSU_TYPE=SukiSU-Ultra-with-susfs-zeromount-KPM
   export KSU_DRIVER_DIR=drivers
   export CLANG_ROOT="$KPM_VERIFY_FIXTURE/toolchain"
   export KERNEL_BRANCH=test-branch
@@ -1457,7 +1464,7 @@ mkdir -p \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/out/arch/arm64/boot" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8650/out/arch/arm64/boot" \
-  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Ultra/userspace/ksud/bin/aarch64" \
+  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin"
 printf '%s\n' \
   'kernel.string=placeholder' \
@@ -1505,17 +1512,20 @@ printf '%s\n' stale > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/AnyKernel3/Image"
 printf '%s\n' image > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/out/arch/arm64/boot/Image"
 printf '%s\n' image > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8650/out/arch/arm64/boot/Image"
 (
-  # Packaging must require proof for the exact Image it includes.
+  # Packaging must require proof for the exact Image and Nova payload.
+  KSU_TYPE=SukiSU-Ultra-with-susfs-nomount-KPM
+  BUILT_KPM_PAYLOAD_SHA256="$(printf 'payload' | sha256sum | awk '{print $1}')"
   . "$SCRIPT_DIR/../lib/kpm-image.sh"
   {
     echo patched=true
     echo "patch_version=$KPM_PATCH_VERSION"
     echo "tools_sha256=$KPM_TOOLS_SHA256"
     echo "payload_sha256=$KPM_PAYLOAD_SHA256"
+    echo "payload_commit=$KPM_PAYLOAD_COMMIT"
     echo "image_sha256=$(sha256sum "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/out/arch/arm64/boot/Image" | awk '{print $1}')"
   } > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/kpm-image-proof.txt"
 )
-printf '%s\n' sukisu-arm64-busybox > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Ultra/userspace/ksud/bin/aarch64/busybox"
+printf '%s\n' sukisu-arm64-busybox > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64/busybox"
 printf '%s\n' magisk-arm64-magiskboot > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libmagiskboot.so"
 printf '%s\n' magisk-arm64-busybox > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libbusybox.so"
 (
@@ -1539,7 +1549,7 @@ chmod +x \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/jq" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/zip" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/readelf" \
-  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Ultra/userspace/ksud/bin/aarch64/busybox"
+  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64/busybox"
 
 for package_timestamp in 20260101_000000 20260101_000001; do
   (
@@ -1558,7 +1568,8 @@ for package_timestamp in 20260101_000000 20260101_000001; do
     MODULES_COMMIT=2222222222222222222222222222222222222222 \
     CLANG_VERSION=test-clang \
     KSU_TYPE=SukiSU-Ultra-with-susfs-nomount-KPM \
-    KSU_REPO=https://github.com/SukiSU-Ultra/SukiSU-Ultra.git \
+    BUILT_KPM_PAYLOAD_SHA256="$(printf 'payload' | sha256sum | awk '{print $1}')" \
+    KSU_REPO=https://github.com/SukiSU-Nova/SukiSU-Nova.git \
     KSU_COMMIT=3333333333333333333333333333333333333333 \
     SUSFS_REF=test \
     SUSFS_COMMIT=4444444444444444444444444444444444444444 \
@@ -1644,7 +1655,7 @@ done
   cd "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work"
   PATH="$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin:$PATH" \
   SOC=sm8650 \
-  PROFILE_ID=sm8650-oneplus12-crdroid \
+  PROFILE_ID=sm8650-oneplus12-lineage \
   TARGET_NAME='OnePlus 12' \
   DEVICE_CODENAMES=waffle \
   DEVICE_NAMES='waffle OP5929L1 OP595DL1' \
@@ -1669,7 +1680,7 @@ done
   ANYKERNEL_COMMIT="$ANYKERNEL_PACKAGE_COMMIT" \
   bash "$ANYKERNEL_PACKAGE_SCRIPT" >/dev/null
 )
-test -s "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-crdroid_KernelSU-Next-with-susfs_111111111111_20260101_000002_rom-gki-compat.zip" \
+test -s "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-lineage_KernelSU-Next-with-susfs_111111111111_20260101_000002_rom-gki-compat.zip" \
   || fail "OnePlus 12 package with arm64 tools was not produced"
 grep -Fxq 'supported.versions=17' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/AnyKernel3/anykernel.sh" \
   || fail "crDroid 13 OnePlus 12 package does not enforce Android 17"

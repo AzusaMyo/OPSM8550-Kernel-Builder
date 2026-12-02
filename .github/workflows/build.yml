@@ -57,6 +57,9 @@ on:
           - sixteen-qpr1
           - lunaris-16.2
           - fifteen
+          - oneplus/sm8450_v_15.0.0_oneplus_10_pro
+          - oneplus/sm8550_v_15.0.0_oneplus11
+          - oneplus/sm8650_v_15.0.0_oneplus12
           - oneplus/sm8450_b_16.0_oneplus_10_pro
           - oneplus/sm8550_b_16.0.0_oneplus_11
           - oneplus/sm8550_b_16.0.0_oneplus_12r
@@ -328,7 +331,7 @@ jobs:
 
       - name: Upload flashable package
         if: success() && inputs.build_mode != 'Patch/config validation only'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.metadata.outputs.artifact_name }}
           if-no-files-found: error
@@ -338,7 +341,7 @@ jobs:
 
       - name: Upload build diagnostics
         if: always() && steps.resolve.outcome == 'success'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.DIAGNOSTICS_NAME }}
           if-no-files-found: warn
@@ -393,7 +396,7 @@ jobs:
           persist-credentials: false
 
       - name: Download verified build outputs
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: kernel-package-${{ github.run_id }}-${{ github.run_attempt }}-*
           path: release-packages

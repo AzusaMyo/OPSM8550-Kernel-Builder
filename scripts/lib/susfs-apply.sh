@@ -491,7 +491,7 @@ apply_susfs_full() {
   if [[ "$KSU_TYPE" == BakaSU* ]]; then
     patch_bakasu_susfs_runtime_compat "${ksu_kernel_dir}"
   fi
-  if [[ "$KSU_TYPE" != FinaSU* ]]; then
+  if [[ "$KSU_TYPE" != FinaSU* && ( "$KSU_TYPE" != SukiSU-Ultra-with-susfs* || "$KSU_TYPE" == *zeromount* ) ]]; then
     patch_susfs_selinux_hide_compat "${ksu_kernel_dir}"
   fi
 
@@ -519,6 +519,9 @@ apply_susfs_full() {
   fi
 
   patch_susfs_kernelsu_layout
+  if grep -Fq 'security_sb_statfs(' fs/susfs.c && ! grep -Fq '<linux/security.h>' fs/susfs.c; then
+    insert_line_before_first_match fs/susfs.c '#include <linux/susfs.h>' '#include <linux/security.h>'
+  fi
 
   # Export for downstream verification
   export KSU_KERNEL_DIR="$ksu_kernel_dir"

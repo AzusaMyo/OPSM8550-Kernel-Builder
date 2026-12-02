@@ -39,7 +39,7 @@ Shell implementation used by the GitHub Actions workflows.
   optional SukiSU preinit runner remains unavailable and is not advertised.
   Its extension-hub bridge exposes only config-backed KPM/SuSFS discovery and
   forwards KPM IO to the existing loader, retaining legacy ioctl support.
-- `lib/kpm-image.sh` injects a checksum-pinned SukiSU KernelPatch payload after
+- `lib/kpm-image.sh` injects a release-pinned or source-pinned SukiSU KernelPatch payload after
   full compilation, inspects the result, and binds the packaging gate to its
   Image SHA-256. Source/config validation alone cannot prove KPM is injected.
 - `templates/anykernel.sh` provides the slot-aware OnePlus `boot` installer used
@@ -78,7 +78,7 @@ driver/manager config, and exclusion of the existing SUSFS patch pipeline.
 Its upstream-health entries compile the driver on 5.10, 5.15, and 6.1 profiles.
 `tests/finasu-manager-test.sh` runs the real pinned FinaSU Kbuild and certificate
 matcher against its public release certificate (unchanged from v1.2.1 to
-v1.7.1). It reproduces rejection
+v1.8.1). It reproduces rejection
 with the upstream default key, verifies our release-slot arguments authorize
 FinaSU while other preset managers stay untrusted, and rejects an Image missing
 the release certificate hash. Each FinaSU build also runs this matcher test

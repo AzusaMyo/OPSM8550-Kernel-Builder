@@ -145,6 +145,7 @@ EXTRACT_CERT_SOURCE="$(detect_extract_cert_source)" || {
   exit 1
 }
 repair_extract_cert_key_pass_guard "$EXTRACT_CERT_SOURCE"
+repair_libbpf_strchr_qualifier
 install_ksu_variant "${KSU_TYPE}"
 apply_finasu_compat
 if [[ "$KSU_TYPE" == FinaSU* ]]; then
@@ -251,6 +252,9 @@ if [[ "$KSU_TYPE" == *susfs* ]]; then
   require_config_disabled out/.config CONFIG_KSU_MANUAL_HOOK
   if [[ "$KSU_TYPE" == SukiSU-Ultra-with-susfs* ]]; then
     require_config_enabled out/.config CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+    if [[ "$KSU_TYPE" != *zeromount* ]]; then
+      require_config_enabled out/.config CONFIG_KSU_SUSFS_INLINE_HOOK
+    fi
   else
     require_config_disabled out/.config CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
   fi

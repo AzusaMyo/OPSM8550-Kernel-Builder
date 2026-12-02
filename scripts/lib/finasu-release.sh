@@ -2,12 +2,12 @@
 # Reviewed upstream release pair. Update source, APK digest and tests together.
 # Variables are consumed by the scripts sourcing this metadata file.
 # shellcheck disable=SC2034
-FINASU_RELEASE=v1.7.1
-FINASU_COMMIT=1627e52fdaf1bb5eeeb6ae763eb15c18a111511e
+FINASU_RELEASE=v1.8.1
+FINASU_COMMIT=652b7bc0849deb2ac49d84a208823cae72f338d3
 FINASU_NOMOUNT_API=23
-FINASU_MANAGER_APK=FinaSU_v1.7.1_33227-release.apk
+FINASU_MANAGER_APK=FinaSU_v1.8.1_33241-release.apk
 FINASU_MANAGER_URL="https://github.com/LyraVoid/FinaSU/releases/download/$FINASU_RELEASE/$FINASU_MANAGER_APK"
-FINASU_MANAGER_APK_SHA256=3dc63911e61cf804b148603233c6819c62ffae5e8947fdcc4015c47c1f3395a1
+FINASU_MANAGER_APK_SHA256=649a56039b61579dbf098c0257b519add992894e552b346aa917c8c57e3e0acb
 # Extracted from the verified APK v2 signing block; unchanged since v1.2.1.
 FINASU_MANAGER_CERT_SIZE=0x02cc
 FINASU_MANAGER_CERT_SHA256=2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458

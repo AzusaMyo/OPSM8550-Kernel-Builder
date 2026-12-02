@@ -83,7 +83,7 @@ KERNEL_REPO="${KERNEL_REPO_OVERRIDE:-$DEFAULT_KERNEL_REPO}"
 MODULES_REPO="${MODULES_REPO_OVERRIDE:-$DEFAULT_MODULES_REPO}"
 
 if [[ "$INPUT_BRANCH_MODE" == "Use the recommended branch automatically" ]]; then
-  KERNEL_BRANCH="$REQUIRED_KERNEL_BRANCH"
+  KERNEL_BRANCH="${REQUIRED_KERNEL_BRANCH:-$RECOMMENDED_KERNEL_BRANCH}"
   if [[ -z "$KERNEL_BRANCH" ]]; then
     KERNEL_BRANCH="$(git_ls_remote_retry --symref "$KERNEL_REPO" HEAD \
       | awk '/^ref:/ {sub("refs/heads/", "", $2); print $2; exit}')"
@@ -154,7 +154,7 @@ case "$KSU_TYPE" in
   KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)
     KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
     KSU_REF="dev-susfs"
-    KSU_COMMIT="39b15dead6fa806cb3582f866b081fa1d9e1c9e4"
+    KSU_COMMIT="8da1b1a82557713259cf3db221618b00d12fa1f5"
     if [[ "$KSU_TYPE" == *zeromount ]]; then
       KSU_COMMIT="83349468baf83112f7ed327d6f41ed443f443058"
     fi
@@ -169,23 +169,33 @@ case "$KSU_TYPE" in
     KSU_COMMIT="$FINASU_COMMIT"
     ;;
   SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)
-    KSU_REPO="https://github.com/SukiSU-Ultra/SukiSU-Ultra.git"
-    KSU_REF="main"
-    if [[ "$KSU_TYPE" == *susfs* ]]; then
-      # The October main tree changed the hook ABI beyond our guarded SUSFS
-      # patches. Pin the revision that passed the full SUSFS/NoMount/KPM build.
-      KSU_REF="7fbbb1f12e2410b69c8ebf958be84f165b8d0c93"
-      KSU_COMMIT="$KSU_REF"
-    fi
+    KSU_REPO="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
+    case "$KSU_TYPE" in
+      *zeromount*)
+        # ZeroMount still targets the v2.3.0 VFS patch layout.
+        KSU_REF="7fbbb1f12e2410b69c8ebf958be84f165b8d0c93"
+        KSU_COMMIT="$KSU_REF"
+        ;;
+      *susfs*)
+        KSU_REF="builtin-new"
+        KSU_COMMIT="5a3ec4145059ed2c4f22c70a16a28a616e104c33"
+        ;;
+      *)
+        KSU_REF="v3.0.0"
+        KSU_COMMIT="c60f21b9e00e35e898f8d21e0612465b76b9beec"
+        ;;
+    esac
     ;;
   BakaSU*)
     KSU_REPO="https://github.com/Baka-SU/BakaSU.git"
     KSU_REF="main"
     if [[ "$KSU_TYPE" == *susfs* ]]; then
-      # Latest main suspends SUSFS builds until its SELinux hooks are updated.
-      # Retain the revision that passed the full three-variant build on Sep 27.
-      KSU_REF="fa8311f632a215b5381ec644627c6198d1e8a13e"
-      KSU_COMMIT="$KSU_REF"
+      if [[ "$KSU_TYPE" == *zeromount* ]]; then
+        KSU_REF="fa8311f632a215b5381ec644627c6198d1e8a13e"
+        KSU_COMMIT="$KSU_REF"
+      else
+        KSU_COMMIT="44011d7bfb16c2a1fce585c4614128b8f10e780b"
+      fi
     fi
     ;;
 esac
@@ -217,9 +227,13 @@ if [[ "$KSU_TYPE" == *susfs* ]]; then
       ;;
     KernelSU-Next-with-susfs*)
       SUSFS_MIN_VERSION="2.4.0"
-      SUSFS_COMMIT="$(kernelsu_next_susfs_commit "$SUSFS_REF")"
+      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
       ;;
-    SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM|BakaSU-with-susfs|BakaSU-with-susfs-nomount|BakaSU-with-susfs-zeromount)
+    SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|BakaSU-with-susfs|BakaSU-with-susfs-nomount)
+      SUSFS_MIN_VERSION="2.4.0"
+      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
+      ;;
+    SukiSU-Ultra-with-susfs-zeromount-KPM|BakaSU-with-susfs-zeromount)
       SUSFS_COMMIT="$(su_session_compatible_susfs_commit "$SUSFS_REF")"
       echo "::notice::Using su-session-compatible SUSFS v2.3.0 commit $SUSFS_COMMIT for $SUSFS_REF ($KSU_TYPE)."
       ;;
@@ -269,7 +283,7 @@ fi
 # fail during profile resolution. Use the canonical upstream and pin the tested
 # revision so packaging does not change underneath otherwise identical builds.
 ANYKERNEL_REPO="https://github.com/osm0sis/AnyKernel3.git"
-ANYKERNEL_COMMIT="020dfeccf9d7e962a48400fc94d3e451df92eead"
+ANYKERNEL_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
 
 case "$KERNEL_SOURCE" in
   OnePlusOSS)
