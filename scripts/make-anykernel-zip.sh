@@ -145,27 +145,26 @@ patch_anykernel_slot_detection \
   "AnyKernel3/tools/ak3-core.sh" \
   "${SCRIPT_DIR}/templates/detect-slot.sh"
 
-if [[ "$KPM_ENABLED" == true ]]; then
-  KSU_CHECKOUT_NAME="$(basename "${KSU_REPO%.git}")"
-  KSU_ARM64_BUSYBOX="${SOC}/${KSU_CHECKOUT_NAME}/userspace/ksud/bin/aarch64/busybox"
-  install_anykernel_arm64_busybox "$KSU_ARM64_BUSYBOX" "AnyKernel3/tools/busybox"
-  install_anykernel_arm64_magiskboot \
-    "$MAGISK_APK_URL" \
-    "$MAGISK_APK_SHA256" \
-    "$MAGISKBOOT_ARM64_SHA256" \
-    "AnyKernel3/tools/magiskboot" \
-    "$MAGISK_APK_PATH"
-  prepare_anykernel_arm64_toolset "AnyKernel3/tools"
-  ANYKERNEL_BUSYBOX_ABI="arm64"
-  ARM64_TOOLSET_REQUIRED=true
-elif [[ "$SOC" == sm8650 ]]; then
+if [[ "$KPM_ENABLED" == true || "$SOC" == sm8650 ]]; then
+  MAGISK_BUSYBOX_DESTINATION="AnyKernel3/tools/busybox"
+  if [[ "$KPM_ENABLED" == true ]]; then
+    KSU_CHECKOUT_NAME="$(basename "${KSU_REPO%.git}")"
+    KSU_ARM64_BUSYBOX="${SOC}/${KSU_CHECKOUT_NAME}/userspace/ksud/bin/aarch64/busybox"
+    if [[ -e "$KSU_ARM64_BUSYBOX" ]]; then
+      install_anykernel_arm64_busybox "$KSU_ARM64_BUSYBOX" "$MAGISK_BUSYBOX_DESTINATION"
+      MAGISK_BUSYBOX_DESTINATION=""
+    else
+      echo "[+] SukiSU checkout does not bundle arm64 BusyBox. Using verified Magisk v${MAGISK_TOOLS_VERSION} BusyBox."
+    fi
+  fi
+
   install_anykernel_arm64_magiskboot \
     "$MAGISK_APK_URL" \
     "$MAGISK_APK_SHA256" \
     "$MAGISKBOOT_ARM64_SHA256" \
     "AnyKernel3/tools/magiskboot" \
     "$MAGISK_APK_PATH" \
-    "AnyKernel3/tools/busybox" \
+    "$MAGISK_BUSYBOX_DESTINATION" \
     "$MAGISK_BUSYBOX_ARM64_SHA256"
   prepare_anykernel_arm64_toolset "AnyKernel3/tools"
   ANYKERNEL_BUSYBOX_ABI="arm64"

@@ -366,8 +366,9 @@ where the first-stage ramdisk lives in `init_boot` and `boot` legitimately has
 no ramdisk, while preserving a boot ramdisk when one is present. Upstream
 AnyKernel example-device paths and demo ramdisk edits are not included.
 AnyKernel3 is pinned to `41f04bd`, including the boot image unpack fix.
-KPM packages use BusyBox from the pinned SukiSU source and MagiskBoot from
-Magisk 31.1. Other OnePlus 12 packages use both tools from the Magisk APK.
+KPM packages use MagiskBoot from Magisk 31.1 and prefer BusyBox from the pinned
+SukiSU source when available. KPM builds without bundled BusyBox and other
+OnePlus 12 builds use both tools from the Magisk APK.
 For ARM64 toolsets the installer discards incompatible ARM32 `mkbootfs`
 injection and uses BusyBox `cpio`. Packaging verifies all native runtime tools
 in these ZIPs are ELF64/AArch64.

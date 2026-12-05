@@ -113,8 +113,6 @@ grep -Fq 'install_anykernel_template "$ANYKERNEL_TEMPLATE" "$ANYKERNEL_SCRIPT"' 
   || fail "AnyKernel packaging must install the device-specific flash template"
 grep -Fq 'patch_anykernel_app_flash_staging "$ANYKERNEL_UPDATE_BINARY"' "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "AnyKernel packaging must move app-triggered flashes out of app-private data"
-grep -Fq 'install_anykernel_arm64_busybox "$KSU_ARM64_BUSYBOX" "AnyKernel3/tools/busybox"' "$ANYKERNEL_PACKAGE_SCRIPT" \
-  || fail "KPM packaging must replace AnyKernel's legacy ARM BusyBox"
 grep -Fq 'install_anykernel_arm64_magiskboot \' "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "KPM packaging must replace AnyKernel's legacy ARM MagiskBoot"
 grep -Fq 'prepare_anykernel_arm64_toolset "AnyKernel3/tools"' "$ANYKERNEL_PACKAGE_SCRIPT" \
@@ -1525,7 +1523,8 @@ printf '%s\n' image > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8650/out/arch/arm64
     echo "image_sha256=$(sha256sum "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/out/arch/arm64/boot/Image" | awk '{print $1}')"
   } > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/kpm-image-proof.txt"
 )
-printf '%s\n' sukisu-arm64-busybox > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64/busybox"
+sukisu_busybox_fixture="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64/busybox"
+printf '%s\n' sukisu-arm64-busybox > "$sukisu_busybox_fixture"
 printf '%s\n' magisk-arm64-magiskboot > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libmagiskboot.so"
 printf '%s\n' magisk-arm64-busybox > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libbusybox.so"
 (
@@ -1536,10 +1535,6 @@ cat > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/jq" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' '{}'
 EOF
-cat > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/zip" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' zip-fixture > "$2"
-EOF
 cat > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/readelf" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' '  Class:                             ELF64'
@@ -1547,11 +1542,15 @@ printf '%s\n' '  Machine:                           AArch64'
 EOF
 chmod +x \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/jq" \
-  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/zip" \
   "$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin/readelf" \
-  "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/sm8550/SukiSU-Nova/userspace/ksud/bin/aarch64/busybox"
+  "$sukisu_busybox_fixture"
 
-for package_timestamp in 20260101_000000 20260101_000001; do
+package_timestamp=20260101_000000
+kpm_zip="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/test-profile_SukiSU-Ultra-with-susfs-nomount-KPM_111111111111_${package_timestamp}.zip"
+for busybox_source in sukisu magisk; do
+  if [[ "$busybox_source" == magisk ]]; then
+    rm "$sukisu_busybox_fixture"
+  fi
   (
     cd "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work"
     PATH="$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin:$PATH" \
@@ -1581,11 +1580,12 @@ for package_timestamp in 20260101_000000 20260101_000001; do
     MAGISK_APK_PATH="$ANYKERNEL_PACKAGE_FIXTURE_DIR/Magisk.apk" \
     MAGISK_APK_SHA256="$(sha256sum "$ANYKERNEL_PACKAGE_FIXTURE_DIR/Magisk.apk" | cut -d' ' -f1)" \
     MAGISKBOOT_ARM64_SHA256="$(sha256sum "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libmagiskboot.so" | cut -d' ' -f1)" \
+    MAGISK_BUSYBOX_ARM64_SHA256="$(sha256sum "$ANYKERNEL_PACKAGE_FIXTURE_DIR/magisk-apk/lib/arm64-v8a/libbusybox.so" | cut -d' ' -f1)" \
     ANYKERNEL_REPO="$ANYKERNEL_PACKAGE_FIXTURE_DIR/source" \
     ANYKERNEL_COMMIT="$ANYKERNEL_PACKAGE_COMMIT" \
     bash "$ANYKERNEL_PACKAGE_SCRIPT" >/dev/null
   )
-  test -s "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/test-profile_SukiSU-Ultra-with-susfs-nomount-KPM_111111111111_${package_timestamp}.zip" \
+  test -s "$kpm_zip" \
     || fail "AnyKernel packaging did not produce the flashable archive"
   test -s "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/SHA256SUMS" \
     || fail "AnyKernel packaging did not produce checksums"
@@ -1608,8 +1608,8 @@ for package_timestamp in 20260101_000000 20260101_000001; do
     "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/AnyKernel3/anykernel.sh"; then
     fail "AnyKernel package still attempts to unpack a boot ramdisk"
   fi
-  assert_eq "sukisu-arm64-busybox" \
-    "$(cat "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/AnyKernel3/tools/busybox")" \
+  assert_eq "${busybox_source}-arm64-busybox" \
+    "$(unzip -p "$kpm_zip" tools/busybox)" \
     "KPM AnyKernel arm64 BusyBox replacement"
   assert_eq "755" \
     "$(stat -c '%a' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/AnyKernel3/tools/busybox")" \
