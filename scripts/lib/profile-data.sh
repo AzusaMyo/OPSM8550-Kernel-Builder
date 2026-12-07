@@ -16,6 +16,7 @@ list_build_profiles() {
     "SM8550 | OnePlus 11 | LunarisOS" \
     "SM8550 | OnePlus 11 / 12R | LineageOS (recommended)" \
     "SM8550 | OnePlus 11 / 12R | crDroid" \
+    "SM8550 | OnePlus 12R | OnePlus official" \
     "SM8550 | OnePlus 12R | development" \
     "SM8550 | OnePlus 12R | Lunaris-AOSP" \
     "SM8650 | OnePlus 12 | OnePlus official" \
@@ -119,6 +120,16 @@ resolve_build_profile() {
       SOURCE_LAYOUT="community-flat"
       # Match the common and salami/aston device BoardConfig make flags.
       KERNEL_MAKE_FLAGS="CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_SALAMI_DTB=y CONFIG_ASTON_DTB=y"
+      ;;
+    "SM8550 | OnePlus 12R | OnePlus official")
+      PROFILE_ID="sm8550-oneplus12r-official"
+      REQUIRED_KERNEL_BRANCH="oneplus/sm8550_b_16.0.0_oneplus_12r"
+      SOC="sm8550"
+      TARGET_NAME="OnePlus 12R"
+      DEVICE_CODENAMES="aston"
+      DEVICE_NAMES="aston OP5D35L1"
+      KERNEL_SOURCE="OnePlusOSS"
+      SOURCE_LAYOUT="oneplus-official"
       ;;
     "SM8550 | OnePlus 12R | development")
       PROFILE_ID="sm8550-oneplus12r-dev"
@@ -378,11 +389,11 @@ su_session_compatible_susfs_commit() {
 
 susfs_v24_commit() {
   case "$1" in
-    gki-android13-5.10) echo b586b0bee63c2421674902b31d51837fa7851b2c ;;
-    gki-android13-5.15) echo 8b02ad4203a915c9f938957ba3b0394365a89fc8 ;;
-    gki-android14-5.15) echo 07114f9b392cdf18bb456015ecef9de3a2975988 ;;
-    gki-android14-6.1) echo a5baf90df53511ea60629f079e328fa05e1f2a38 ;;
-    *) echo "::error::No KernelSU-Next-compatible SUSFS revision for $1" >&2; return 1 ;;
+    gki-android13-5.10) echo bd01caf9ca7c20a2aa87499850c3cc109d9ab88c ;;
+    gki-android13-5.15) echo b6cd638ad7f6580bbd8772ce23c015137f4dc655 ;;
+    gki-android14-5.15) echo 55e5a2f24469b1dfb0effe34e2dbcc5e77192f16 ;;
+    gki-android14-6.1) echo 6d4da32f5c429585e237b7bcbaca3086681488af ;;
+    *) echo "::error::No SUSFS v2.4.0 revision is pinned for $1" >&2; return 1 ;;
   esac
 }
 

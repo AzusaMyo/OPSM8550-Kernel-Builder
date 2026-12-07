@@ -299,11 +299,12 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
       fs/exec.o
       fs/namespace.o
       fs/proc/task_mmu.o
+      fs/stat.o
       kernel/reboot.o
       "${KSU_DRIVER_DIR}/kernelsu/"
     )
     if [[ "$KSU_TYPE" == FinaSU* ]]; then
-      SMOKE_TARGETS+=(fs/open.o fs/read_write.o fs/stat.o kernel/sys.o "${KSU_DRIVER_DIR}/input/input.o")
+      SMOKE_TARGETS+=(fs/open.o fs/read_write.o kernel/sys.o "${KSU_DRIVER_DIR}/input/input.o")
     fi
   fi
   if [[ "$KSU_TYPE" == *nomount* ]]; then
@@ -315,7 +316,6 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
       fs/namei.o
       fs/readdir.o
       fs/d_path.o
-      fs/stat.o
       fs/statfs.o
       fs/xattr.o
       fs/proc/base.o

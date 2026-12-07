@@ -19,6 +19,7 @@ and source independently.
 | `sm8450` | OnePlus 10T / Ace Pro | `ovaltine`, `OP5551L1`, `OP5552L1` | LineageOS community |
 | `sm8550` | OnePlus 11 | `salami`, `OP591BL1`, `OP594DL1` | OnePlus official |
 | `sm8550` | OnePlus 11 | `salami`, `OP591BL1`, `OP594DL1` | LunarisOS |
+| `sm8550` | OnePlus 12R | `aston`, `OP5D35L1` | OnePlus official |
 | `sm8550` | OnePlus 12R | `aston`, `OP5D35L1` | Lunaris-AOSP |
 | `sm8550` | OnePlus 11 / 12R / Ace 3 | OnePlus 11 IDs plus `aston`, `OP5D35L1`, `astonc`, `OP5CF9L1` | LineageOS |
 | `sm8550` | OnePlus 11 / 12R / Ace 3 | OnePlus 11 IDs plus `aston`, `OP5D35L1`, `astonc`, `OP5CF9L1` | crDroid |
@@ -33,6 +34,12 @@ not presented as a OnePlus 10 Pro source.
 The official OnePlus 10 Pro, OnePlus 11, and OnePlus 12 profiles recommend
 paired Android 16 sources. The OxygenOS 15 branches remain available in
 manual mode for their corresponding ROMs.
+
+For OnePlus 12R on OxygenOS 16, select `SM8550 | OnePlus 12R | OnePlus official`
+in **Build OnePlus Kernel**. This profile uses
+`oneplus/sm8550_b_16.0.0_oneplus_12r` for both official source trees and
+restricts the Android 16 ZIP to the 12R device IDs. Select **No root changes**
+for a build from the official sources without a root integration.
 
 The OnePlus 10T / Ace Pro community profile follows the Android 15
 `lineage-22.2` default. An explicit root preset replaces its bundled KernelSU
@@ -186,11 +193,11 @@ Available workflow presets:
 | `BakaSU + SUSFS + ZeroMount (experimental)` | BakaSU with SUSFS and ZeroMount | Experimental |
 | `BakaSU + SUSFS + NoMount (experimental)` | BakaSU with SUSFS and NoMount | Experimental |
 
-FinaSU is pinned to [`LyraVoid/FinaSU v1.8.1`](https://github.com/LyraVoid/FinaSU/releases/tag/v1.8.1),
-commit `652b7bc0849deb2ac49d84a208823cae72f338d3`. Select `FinaSU (experimental)`
+FinaSU is pinned to [`LyraVoid/FinaSU v1.8.3`](https://github.com/LyraVoid/FinaSU/releases/tag/v1.8.3),
+commit `562c771995b2b64ec6b0ea381543751bb303954b`. Select `FinaSU (experimental)`
 in the root dropdown and install the matching official
-[`FinaSU_v1.8.1_33241-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v1.8.1/FinaSU_v1.8.1_33241-release.apk).
-Its SHA-256 is `649a56039b61579dbf098c0257b519add992894e552b346aa917c8c57e3e0acb`.
+[`FinaSU_v1.8.3_33245-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v1.8.3/FinaSU_v1.8.3_33245-release.apk).
+Its SHA-256 is `cd2d620a7217ff8b72a3dbfb293f2671a3cffdcf004e7fd97020a9d4df74ba75`.
 Install the matching Manager APK to update ksud to NoMount API v23.
 The source/APK pair is maintained in `scripts/lib/finasu-release.sh`.
 
@@ -202,7 +209,7 @@ builds and packaging also check its bytes in the final Image. A guarded patch
 moves netisolate's 2064-byte empty cleanup policy from the kernel stack to
 read-only storage, preserving the cleanup order.
 
-The verified v1.8.1 manager certificate (`2d89b50a…5d448458`, 716 bytes,
+The verified v1.8.3 manager certificate (`2d89b50a…5d448458`, 716 bytes,
 unchanged since v1.2.1) is supplied in the release signature slot. Both
 post-build verification and packaging check that the final Image contains this
 certificate hash; `build-info.json` records the manager release, APK URL/digest,
@@ -214,7 +221,7 @@ The base and NoMount-only presets use Tracepoint. SUSFS presets use FinaSU's
 Built-In-only **SUSFS Inline** backend and apply the kernel-side SUSFS v2.4.0
 patch. FinaSU supplies the driver interface. Each pinned snapshot matches
 FinaSU's Kconfig and command dispatcher. These snapshots precede the
-`sus_path_uid_filter` command, which FinaSU v1.8.1 does not implement.
+`sus_path_uid_filter` command, which FinaSU v1.8.3 does not implement.
 
 | SUSFS target | Pinned commit |
 | --- | --- |
@@ -223,7 +230,7 @@ FinaSU's Kconfig and command dispatcher. These snapshots precede the
 | `gki-android14-5.15` | `10751e3c83f6e63f886cd2af937fd0a34463824b` |
 | `gki-android14-6.1` | `69b8e734920b8f9ed885ab8d112969719698e242` |
 
-The NoMount presets build FinaSU v1.8.1's vendored NoMount v2.3.1 driver
+The NoMount presets build FinaSU v1.8.3's vendored NoMount v2.3.1 driver
 (API **23**) into the kernel with `CONFIG_NOMOUNT=y` and `CONFIG_KEYS=y`.
 The four source files are checked against their recorded SHA-256 values. This
 keeps the kernel's rule format aligned with the paired Manager/ksud; it does
@@ -262,10 +269,10 @@ payload built from KernelPatch source revision `1c5b6089`. The released
 records the payload source and SHA-256, and validates the patched Image
 before packaging.
 
-BakaSU with SUSFS uses main revision `44011d7b` and its native manager UAPI 6.
-KernelSU-Next with SUSFS uses `dev-susfs` revision `8da1b1a8`. These presets
-and the Nova native SUSFS presets use the November 28 SUSFS v2.4.0 kernel-side
-fixes. FinaSU uses its own reviewed v2.4.0 snapshots.
+BakaSU with SUSFS uses main revision `ed3c9830` and its native manager UAPI 6.
+BakaSU, KernelSU-Next, and Nova native SUSFS presets without ZeroMount use the
+December 5 SUSFS v2.4.0 kernel-side fixes. FinaSU uses its own reviewed v2.4.0
+snapshots to match its command dispatcher.
 
 ZeroMount presets retain the driver and SUSFS v2.3.0 combinations that match
 the VFS patches. The BakaSU and SukiSU ZeroMount variants apply the reviewed
@@ -282,8 +289,10 @@ The pipeline verifies the `getname()` and directory-entry hooks, requires
 kept in separate presets because both implement VFS path redirection and are not
 safe to stack without device-specific runtime testing.
 
-SUSFS branches are selected from the SoC and Android/kernel branch. Known vendor
-include drift and the current SukiSU Ultra UTS-spoof, KPM resolver, kernel-umount,
+SUSFS branches are selected from the SoC and Android/kernel branch. The crDroid
+Android 17 `vfs_statx()` compatibility fix preserves its `vfs_getattr()` error
+path when applying the reviewed 5.15 SUSFS hunk. Known vendor include drift
+and the current SukiSU Ultra UTS-spoof, KPM resolver, kernel-umount,
 and allowlist drift are repaired only for explicitly recognized conflicts. The
 compatibility checks keep the KPM symbol resolver linked and initialized and
 preserve SukiSU's WebView zygote policy after the SUSFS patch. Unknown patch
@@ -291,7 +300,7 @@ rejects fail closed and are included in diagnostics.
 
 KernelSU-Next + SUSFS and KernelSU-Next + SUSFS + NoMount pin
 `pershoot/KernelSU-Next@dev-susfs` to
-`39b15dead6fa806cb3582f866b081fa1d9e1c9e4` with per-KMI SUSFS v2.4.0 snapshots
+`56ae6ae415f7ccf7e2ef868a6483c92534e9f951` with per-KMI SUSFS v2.4.0 snapshots
 that include `sus_path_uid_filter`. KernelSU-Next + SUSFS + ZeroMount uses
 driver revision `83349468baf83112f7ed327d6f41ed443f443058` and SUSFS v2.3.0
 for compatibility with the pinned ZeroMount patch. The regular KernelSU-Next
@@ -304,8 +313,8 @@ checks both source wiring and kernel object signatures. NoMount hooks VFS
 operations and is marked experimental by its upstream project, so it remains
 an explicit opt-in instead of changing existing build presets.
 SukiSU Ultra SUSFS presets also enable and verify
-`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`, which filters KernelSU and SUSFS
-names from `/proc/kallsyms`.
+`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`. With the December 5 snapshots,
+the kernel build filters matching names when generating kallsyms.
 
 ## Quick start
 

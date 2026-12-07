@@ -108,6 +108,11 @@ if [[ -n "$REQUIRED_KERNEL_BRANCH" && "$KERNEL_BRANCH" != "$REQUIRED_KERNEL_BRAN
   echo "::error::Profile '$INPUT_BUILD_PROFILE' requires '$REQUIRED_KERNEL_BRANCH' for both source trees."
   exit 1
 fi
+if [[ "$KERNEL_SOURCE" == OnePlusOSS && "$KERNEL_BRANCH" == oneplus/sm8550_b_16.0.0_oneplus_12r &&
+      "$PROFILE_ID" != sm8550-oneplus12r-official ]]; then
+  echo '::error::Select the OnePlus 12R official profile for the OnePlus 12R branch.'
+  exit 1
+fi
 
 MODULES_BRANCH="${MODULES_BRANCH_OVERRIDE:-$KERNEL_BRANCH}"
 
@@ -154,7 +159,7 @@ case "$KSU_TYPE" in
   KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)
     KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
     KSU_REF="dev-susfs"
-    KSU_COMMIT="8da1b1a82557713259cf3db221618b00d12fa1f5"
+    KSU_COMMIT="56ae6ae415f7ccf7e2ef868a6483c92534e9f951"
     if [[ "$KSU_TYPE" == *zeromount ]]; then
       KSU_COMMIT="83349468baf83112f7ed327d6f41ed443f443058"
     fi
@@ -194,7 +199,7 @@ case "$KSU_TYPE" in
         KSU_REF="fa8311f632a215b5381ec644627c6198d1e8a13e"
         KSU_COMMIT="$KSU_REF"
       else
-        KSU_COMMIT="44011d7bfb16c2a1fce585c4614128b8f10e780b"
+        KSU_COMMIT="ed3c98302882e9e47b03e71586962d9dd4d151ec"
       fi
     fi
     ;;

@@ -117,6 +117,29 @@ apply_susfs_memory_fix() {
   return 1
 }
 
+apply_susfs_stat_fix() {
+  local reject="$1" digest adjusted_patch
+
+  # The reviewed 5.15 vfs_statx hunk is shared by the v2.3.0 and v2.4.0 pins.
+  # GNU patch can report different offsets, so only hash the hunk body.
+  digest="$(tail -n +4 "$reject" | sha256sum | awk '{print $1}')" || return 1
+  [[ "$digest" == bc84a7bf7511057ea6c93e81b251ccc93e30eaeffb0f588179c07934b67c5044 ]] || return 1
+
+  # crDroid now checks the getattr result before using stat. Treat its guard
+  # as context and require git apply to match the rest of the hunk exactly.
+  adjusted_patch="$(awk '
+    NR == 1 { print "--- fs/stat.c"; next }
+    NR == 2 { print "+++ fs/stat.c"; next }
+    { print }
+    $0 == " \terror = vfs_getattr(&path, stat, request_mask, flags);" {
+      print " \tif (error)"
+      print " \t\tgoto out_path;"
+    }
+  ' "$reject")" || return 1
+  git apply --recount -p0 <<< "$adjusted_patch" || return 1
+  echo '[+] Applied SUSFS stat patch while preserving the crDroid getattr error path.'
+}
+
 resolve_known_susfs_rejects() {
   local reject
   local unknown=0
@@ -138,6 +161,9 @@ resolve_known_susfs_rejects() {
         ;;
       ./mm/memory.c.rej)
         apply_susfs_memory_fix "$reject" || unknown=1
+        ;;
+      ./fs/stat.c.rej)
+        apply_susfs_stat_fix "$reject" || unknown=1
         ;;
       *)
         unknown=1

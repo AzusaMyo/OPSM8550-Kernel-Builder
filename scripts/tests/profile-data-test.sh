@@ -35,7 +35,7 @@ assert_eq() {
 
 profiles=()
 mapfile -t profiles < <(list_build_profiles)
-assert_eq "13" "${#profiles[@]}" "profile count"
+assert_eq "14" "${#profiles[@]}" "profile count"
 
 WORKFLOW_FILE="${SCRIPT_DIR}/../../.github/workflows/build.yml"
 UPSTREAM_HEALTH_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/upstream-health.yml"
@@ -136,10 +136,10 @@ awk '
 ' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise KPM on the crDroid OnePlus 12 source"
 
-expected_socs=(sm7550 sm7550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
-expected_upstream_socs=(sm8550 sm8550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
-expected_codenames=(benz benz negroni ovaltine salami salami "salami aston astonc" "salami aston astonc" "aston astonc" aston waffle waffle waffle)
-expected_devices=("benz OP5D3FL1 CPH2613" "benz OP5D3FL1 CPH2613" "negroni OP516EL1 OP516FL1" "ovaltine OP5551L1 OP5552L1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1")
+expected_socs=(sm7550 sm7550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
+expected_upstream_socs=(sm8550 sm8550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
+expected_codenames=(benz benz negroni ovaltine salami salami "salami aston astonc" "salami aston astonc" aston "aston astonc" aston waffle waffle waffle)
+expected_devices=("benz OP5D3FL1 CPH2613" "benz OP5D3FL1 CPH2613" "negroni OP516EL1 OP516FL1" "ovaltine OP5551L1 OP5552L1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1")
 
 for i in "${!profiles[@]}"; do
   resolve_build_profile "${profiles[$i]}"
@@ -197,6 +197,8 @@ grep -Fxq '          - lunaris-16.2' <<< "$kernel_branch_input" \
   || fail "workflow must offer the Lunaris-AOSP branch"
 grep -Fq 'profile: SM8550 | OnePlus 12R | Lunaris-AOSP' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise the Lunaris-AOSP OnePlus 12R source"
+grep -Fq 'profile: SM8550 | OnePlus 12R | OnePlus official' "$UPSTREAM_HEALTH_WORKFLOW" \
+  || fail "upstream health must exercise the OnePlus 12R official source"
 if lunaris_wrong_branch_output="$(
   INPUT_BUILD_PROFILE='SM8550 | OnePlus 12R | Lunaris-AOSP' \
     INPUT_BRANCH_MODE=manual INPUT_KERNEL_BRANCH=seventeen \
@@ -536,6 +538,35 @@ printf '%s\trefs/heads/%s\n' "$commit" "${@: -1}"
 EOF
 chmod +x "$RESOLVER_FIXTURE_DIR/bin/git"
 RESOLVER_REAL_GIT="$(command -v git)"
+
+official_12r_branch=oneplus/sm8550_b_16.0.0_oneplus_12r
+: > "$RESOLVER_FIXTURE_DIR/env"
+PATH="$RESOLVER_FIXTURE_DIR/bin:$PATH" RESOLVER_REAL_GIT="$RESOLVER_REAL_GIT" \
+  INPUT_BUILD_PROFILE='SM8550 | OnePlus 12R | OnePlus official' \
+  INPUT_BRANCH_MODE='Use the recommended branch automatically' \
+  INPUT_ROOT_SOLUTION='No root changes' INPUT_BUILD_MODE='Patch/config validation only' \
+  INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)' \
+  GITHUB_ENV="$RESOLVER_FIXTURE_DIR/env" GITHUB_OUTPUT="$RESOLVER_FIXTURE_DIR/output" \
+  GITHUB_STEP_SUMMARY="$RESOLVER_FIXTURE_DIR/summary" bash "$RESOLVER_SCRIPT"
+for expected_field in PROFILE_ID=sm8550-oneplus12r-official 'DEVICE_NAMES=aston OP5D35L1' \
+    SOURCE_LAYOUT=oneplus-official SUPPORTED_ANDROID_VERSIONS=16 CLANG_VERSION=clang-r563880c \
+    KERNEL_REPO=https://github.com/OnePlusOSS/android_kernel_oneplus_sm8550.git \
+    MODULES_REPO=https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8550.git \
+    "KERNEL_BRANCH=$official_12r_branch" "MODULES_BRANCH=$official_12r_branch"; do
+  grep -Fxq "$expected_field" "$RESOLVER_FIXTURE_DIR/env" \
+    || fail "OnePlus 12R official resolver missing $expected_field"
+done
+if INPUT_BUILD_PROFILE='SM8550 | OnePlus 11 | OnePlus official' \
+  INPUT_BRANCH_MODE=manual INPUT_KERNEL_BRANCH="$official_12r_branch" \
+  INPUT_ROOT_SOLUTION='No root changes' INPUT_BUILD_MODE='Patch/config validation only' \
+  INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)' \
+  GITHUB_ENV=/dev/null GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
+    bash "$RESOLVER_SCRIPT" > "$RESOLVER_FIXTURE_DIR/log" 2>&1; then
+  fail 'OnePlus 11 official profile accepted the 12R branch'
+fi
+grep -Fq 'Select the OnePlus 12R official profile' "$RESOLVER_FIXTURE_DIR/log" \
+  || fail 'OnePlus 12R branch rejection did not identify the correct profile'
+
 # Verify FinaSU uses its own resolved commit and leaves patch dependencies empty.
 : > "$RESOLVER_FIXTURE_DIR/env"
 PATH="$RESOLVER_FIXTURE_DIR/bin:$PATH" \
@@ -587,7 +618,7 @@ for finasu_choice in 'FinaSU + SUSFS (experimental)' 'FinaSU + NoMount (experime
 done
 
 for mount_variant in NoMount ZeroMount; do
-  expected_driver=8da1b1a82557713259cf3db221618b00d12fa1f5
+  expected_driver=56ae6ae415f7ccf7e2ef868a6483c92534e9f951
   expected_susfs="$(susfs_v24_commit gki-android14-5.15)"
   expected_floor=2.4.0
   if [[ "$mount_variant" == ZeroMount ]]; then
@@ -766,7 +797,7 @@ for suki_preset in \
   esac
   case "$suki_preset" in
     ReSukiSU*ZeroMount*) expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e ;;
-    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=44011d7bfb16c2a1fce585c4614128b8f10e780b ;;
+    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=ed3c98302882e9e47b03e71586962d9dd4d151ec ;;
     ReSukiSU) expected_commit=1111111111111111111111111111111111111111 ;;
     *ZeroMount*) expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93 ;;
     *SUSFS*) expected_commit=5a3ec4145059ed2c4f22c70a16a28a616e104c33 ;;
@@ -826,7 +857,7 @@ done
             expected_susfs="$(su_session_compatible_susfs_commit "$susfs_ref")"
           else
             expected_version=2.4.0
-            expected_commit=44011d7bfb16c2a1fce585c4614128b8f10e780b
+            expected_commit=ed3c98302882e9e47b03e71586962d9dd4d151ec
             expected_susfs="$(susfs_v24_commit "$susfs_ref")"
           fi
           grep -Fxq "SUSFS_MIN_VERSION=$expected_version" "$BAKASU_RESOLVER_FIXTURE/env"
@@ -938,7 +969,7 @@ static int vfs_statx(int dfd, const char __user *filename, int flags,
 EOF
 repair_zeromount_stat_declaration "$ZEROMOUNT_FIXTURE_DIR/fs/stat.c" >/dev/null
 ZEROMOUNT_DECLARATION_LINE="$(grep -nF $'\tstruct filename *fname = NULL;' "$ZEROMOUNT_FIXTURE_DIR/fs/stat.c" | cut -d: -f1)"
-ZEROMOUNT_HOOK_LINE="$(sed -n '/^static int vfs_statx(/,$p' "$ZEROMOUNT_FIXTURE_DIR/fs/stat.c" | grep -n -m1 '^#ifdef CONFIG_ZEROMOUNT$' | cut -d: -f1)"
+ZEROMOUNT_HOOK_LINE="$(sed -n '/^static int vfs_statx(/,$p' "$ZEROMOUNT_FIXTURE_DIR/fs/stat.c" | awk '/^#ifdef CONFIG_ZEROMOUNT$/ && !found++ {print NR}')"
 (( ZEROMOUNT_DECLARATION_LINE < ZEROMOUNT_HOOK_LINE )) \
   || fail "ZeroMount compatibility repair did not move the declaration before executable code"
 ZEROMOUNT_REPAIRED_HASH="$(sha256sum "$ZEROMOUNT_FIXTURE_DIR/fs/stat.c" | cut -d' ' -f1)"
@@ -1042,6 +1073,41 @@ EOF
     fail "SM8550 SUSFS recovery discarded an unrelated memory.c reject"
   fi
   cmp memory-original.c mm/memory.c
+)
+
+(
+  mkdir -p "$SUSFS_VENDOR_FIXTURE_DIR/stat/fs"
+  cd "$SUSFS_VENDOR_FIXTURE_DIR/stat"
+  stat_reject="$SCRIPT_DIR/fixtures/crdroid-stat-susfs-reject.patch"
+  # Recreate both sides of the real reject with the crDroid error check intact.
+  for side in source expected; do
+    sign=-
+    [[ "$side" != expected ]] || sign=+
+    awk -v sign="$sign" 'NR > 3 && ($0 ~ /^ / || substr($0, 1, 1) == sign) {
+      print substr($0, 2)
+      if ($0 ~ /^ \terror = vfs_getattr\(/) print "\tif (error)\n\t\tgoto out_path;"
+    }' "$stat_reject" > "stat-$side.c"
+    printf 'out_path:\n\tpath_put(&path);\n' >> "stat-$side.c"
+  done
+  cp stat-source.c fs/stat.c
+  cp "$stat_reject" fs/stat.c.rej
+  resolve_known_susfs_rejects >/dev/null
+  cmp stat-expected.c fs/stat.c
+  test ! -e fs/stat.c.rej || fail 'crDroid stat recovery left a reject'
+
+  cp stat-source.c fs/stat.c
+  sed 's/goto bypass_orig_flow/goto out/' "$stat_reject" > fs/stat.c.rej
+  if resolve_known_susfs_rejects || [[ ! -f fs/stat.c.rej ]]; then
+    fail 'crDroid stat recovery accepted a different SUSFS hunk'
+  fi
+  cmp stat-source.c fs/stat.c
+  cp "$stat_reject" fs/stat.c.rej
+  sed 's/goto out_path/goto out/' stat-source.c > fs/stat.c
+  cp fs/stat.c stat-unknown.c
+  if resolve_known_susfs_rejects 2>/dev/null || [[ ! -f fs/stat.c.rej ]]; then
+    fail 'crDroid stat recovery accepted different vendor error handling'
+  fi
+  cmp stat-unknown.c fs/stat.c
 )
 
 # Link the generated SELinux compatibility object with all combinations of

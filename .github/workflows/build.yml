@@ -19,6 +19,7 @@ on:
           - SM8550 | OnePlus 11 | LunarisOS
           - SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
           - SM8550 | OnePlus 11 / 12R | crDroid
+          - SM8550 | OnePlus 12R | OnePlus official
           - SM8550 | OnePlus 12R | development
           - SM8550 | OnePlus 12R | Lunaris-AOSP
           - SM8650 | OnePlus 12 | OnePlus official

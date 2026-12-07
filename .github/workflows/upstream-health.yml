@@ -76,6 +76,8 @@ jobs:
           - integration: No root changes
             profile: SM8550 | OnePlus 11 | OnePlus official
           - integration: No root changes
+            profile: SM8550 | OnePlus 12R | OnePlus official
+          - integration: No root changes
             profile: SM8650 | OnePlus 12 | OnePlus official
           - integration: SukiSU Ultra + KPM (experimental)
             profile: SM8550 | OnePlus 11 / 12R | crDroid
