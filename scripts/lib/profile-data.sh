@@ -389,10 +389,10 @@ su_session_compatible_susfs_commit() {
 
 susfs_v24_commit() {
   case "$1" in
-    gki-android13-5.10) echo bd01caf9ca7c20a2aa87499850c3cc109d9ab88c ;;
-    gki-android13-5.15) echo b6cd638ad7f6580bbd8772ce23c015137f4dc655 ;;
-    gki-android14-5.15) echo 55e5a2f24469b1dfb0effe34e2dbcc5e77192f16 ;;
-    gki-android14-6.1) echo 6d4da32f5c429585e237b7bcbaca3086681488af ;;
+    gki-android13-5.10) echo 787b6b6cd2da0d221c6eafa0a0b618900307bbf0 ;;
+    gki-android13-5.15) echo 5ce1171a03e2a165515e119222ad8f22f6d3046b ;;
+    gki-android14-5.15) echo bb8ec39b1eb4c9b49061f96fb25abdb090accdb8 ;;
+    gki-android14-6.1) echo 84b95fd9aa1e653a8a876ccfb7ef47cff4e47586 ;;
     *) echo "::error::No SUSFS v2.4.0 revision is pinned for $1" >&2; return 1 ;;
   esac
 }

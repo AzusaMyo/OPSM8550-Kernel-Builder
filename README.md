@@ -271,7 +271,7 @@ before packaging.
 
 BakaSU with SUSFS uses main revision `dca70aef` and its native manager UAPI 6.
 BakaSU, KernelSU-Next, and Nova native SUSFS presets without ZeroMount use the
-December 5 SUSFS v2.4.0 kernel-side fixes. FinaSU uses its own reviewed v2.4.0
+December 8 SUSFS v2.4.0 snapshots. FinaSU uses its own reviewed v2.4.0
 snapshots to match its command dispatcher.
 
 ZeroMount presets retain the driver and SUSFS v2.3.0 combinations that match
@@ -313,8 +313,8 @@ checks both source wiring and kernel object signatures. NoMount hooks VFS
 operations and is marked experimental by its upstream project, so it remains
 an explicit opt-in instead of changing existing build presets.
 SukiSU Ultra SUSFS presets also enable and verify
-`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`. With the December 5 snapshots,
-the kernel build filters matching names when generating kallsyms.
+`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`. The kernel build filters exact
+symbol names when generating kallsyms.
 
 ## Quick start
 
