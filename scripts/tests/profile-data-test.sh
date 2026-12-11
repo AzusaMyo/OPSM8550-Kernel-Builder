@@ -797,7 +797,7 @@ for suki_preset in \
   esac
   case "$suki_preset" in
     ReSukiSU*ZeroMount*) expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e ;;
-    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=ed3c98302882e9e47b03e71586962d9dd4d151ec ;;
+    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=dca70aefe5dc9e3abc09f2998ac643ffc83fd60f ;;
     ReSukiSU) expected_commit=1111111111111111111111111111111111111111 ;;
     *ZeroMount*) expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93 ;;
     *SUSFS*) expected_commit=5a3ec4145059ed2c4f22c70a16a28a616e104c33 ;;
@@ -857,7 +857,7 @@ done
             expected_susfs="$(su_session_compatible_susfs_commit "$susfs_ref")"
           else
             expected_version=2.4.0
-            expected_commit=ed3c98302882e9e47b03e71586962d9dd4d151ec
+            expected_commit=dca70aefe5dc9e3abc09f2998ac643ffc83fd60f
             expected_susfs="$(susfs_v24_commit "$susfs_ref")"
           fi
           grep -Fxq "SUSFS_MIN_VERSION=$expected_version" "$BAKASU_RESOLVER_FIXTURE/env"

@@ -193,11 +193,11 @@ Available workflow presets:
 | `BakaSU + SUSFS + ZeroMount (experimental)` | BakaSU with SUSFS and ZeroMount | Experimental |
 | `BakaSU + SUSFS + NoMount (experimental)` | BakaSU with SUSFS and NoMount | Experimental |
 
-FinaSU is pinned to [`LyraVoid/FinaSU v1.8.4`](https://github.com/LyraVoid/FinaSU/releases/tag/v1.8.4),
-commit `28e15fd48fda067b72a35bdfea3db0b0b2c0dd5d`. Select `FinaSU (experimental)`
+FinaSU is pinned to [`LyraVoid/FinaSU v2.0.0`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.0.0),
+commit `ca5a41019459f185e9308ef7674ff5940cd2bb61`. Select `FinaSU (experimental)`
 in the root dropdown and install the matching official
-[`FinaSU_v1.8.4_33261-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v1.8.4/FinaSU_v1.8.4_33261-release.apk).
-Its SHA-256 is `d7b369057c2a15f1f3024492acea2d8325b4e7ff9c4c417890ce3defcf173388`.
+[`FinaSU_v2.0.0_33378-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.0.0/FinaSU_v2.0.0_33378-release.apk).
+Its SHA-256 is `80d2ddeeef5a367c262522878f540bd98b20c4a5fc9e2d5f58bcb9571b8518fa`.
 Install the matching Manager APK to update ksud to NoMount API v23.
 The source/APK pair is maintained in `scripts/lib/finasu-release.sh`.
 
@@ -209,7 +209,7 @@ builds and packaging also check its bytes in the final Image. A guarded patch
 moves netisolate's 2064-byte empty cleanup policy from the kernel stack to
 read-only storage, preserving the cleanup order.
 
-The verified v1.8.4 manager certificate (`2d89b50a…5d448458`, 716 bytes,
+The verified v2.0.0 manager certificate (`2d89b50a…5d448458`, 716 bytes,
 unchanged since v1.2.1) is supplied in the release signature slot. Both
 post-build verification and packaging check that the final Image contains this
 certificate hash; `build-info.json` records the manager release, APK URL/digest,
@@ -221,7 +221,7 @@ The base and NoMount-only presets use Tracepoint. SUSFS presets use FinaSU's
 Built-In-only **SUSFS Inline** backend and apply the kernel-side SUSFS v2.4.0
 patch. FinaSU supplies the driver interface. Each pinned snapshot matches
 FinaSU's Kconfig and command dispatcher. These snapshots precede the
-`sus_path_uid_filter` command, which FinaSU v1.8.4 does not implement.
+`sus_path_uid_filter` command, which FinaSU v2.0.0 does not implement.
 
 | SUSFS target | Pinned commit |
 | --- | --- |
@@ -230,7 +230,7 @@ FinaSU's Kconfig and command dispatcher. These snapshots precede the
 | `gki-android14-5.15` | `10751e3c83f6e63f886cd2af937fd0a34463824b` |
 | `gki-android14-6.1` | `69b8e734920b8f9ed885ab8d112969719698e242` |
 
-The NoMount presets build FinaSU v1.8.4's vendored NoMount v2.3.1 driver
+The NoMount presets build FinaSU v2.0.0's vendored NoMount v2.3.1 driver
 (API **23**) into the kernel with `CONFIG_NOMOUNT=y` and `CONFIG_KEYS=y`.
 The four source files are checked against their recorded SHA-256 values. This
 keeps the kernel's rule format aligned with the paired Manager/ksud; it does
@@ -269,7 +269,7 @@ payload built from KernelPatch source revision `1c5b6089`. The released
 records the payload source and SHA-256, and validates the patched Image
 before packaging.
 
-BakaSU with SUSFS uses main revision `ed3c9830` and its native manager UAPI 6.
+BakaSU with SUSFS uses main revision `dca70aef` and its native manager UAPI 6.
 BakaSU, KernelSU-Next, and Nova native SUSFS presets without ZeroMount use the
 December 5 SUSFS v2.4.0 kernel-side fixes. FinaSU uses its own reviewed v2.4.0
 snapshots to match its command dispatcher.

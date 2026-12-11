@@ -199,7 +199,7 @@ case "$KSU_TYPE" in
         KSU_REF="fa8311f632a215b5381ec644627c6198d1e8a13e"
         KSU_COMMIT="$KSU_REF"
       else
-        KSU_COMMIT="ed3c98302882e9e47b03e71586962d9dd4d151ec"
+        KSU_COMMIT="dca70aefe5dc9e3abc09f2998ac643ffc83fd60f"
       fi
     fi
     ;;
