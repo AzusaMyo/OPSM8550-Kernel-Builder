@@ -300,7 +300,7 @@ rejects fail closed and are included in diagnostics.
 
 KernelSU-Next + SUSFS and KernelSU-Next + SUSFS + NoMount pin
 `pershoot/KernelSU-Next@dev-susfs` to
-`56ae6ae415f7ccf7e2ef868a6483c92534e9f951` with per-KMI SUSFS v2.4.0 snapshots
+`980cce072b9f62406de0779b30b9632e8e0fcd25` with per-KMI SUSFS v2.4.0 snapshots
 that include `sus_path_uid_filter`. KernelSU-Next + SUSFS + ZeroMount uses
 driver revision `83349468baf83112f7ed327d6f41ed443f443058` and SUSFS v2.3.0
 for compatibility with the pinned ZeroMount patch. The regular KernelSU-Next

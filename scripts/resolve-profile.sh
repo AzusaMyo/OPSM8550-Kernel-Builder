@@ -159,7 +159,7 @@ case "$KSU_TYPE" in
   KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)
     KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
     KSU_REF="dev-susfs"
-    KSU_COMMIT="56ae6ae415f7ccf7e2ef868a6483c92534e9f951"
+    KSU_COMMIT="980cce072b9f62406de0779b30b9632e8e0fcd25"
     if [[ "$KSU_TYPE" == *zeromount ]]; then
       KSU_COMMIT="83349468baf83112f7ed327d6f41ed443f443058"
     fi

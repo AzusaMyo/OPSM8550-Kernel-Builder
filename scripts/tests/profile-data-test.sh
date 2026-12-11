@@ -618,7 +618,7 @@ for finasu_choice in 'FinaSU + SUSFS (experimental)' 'FinaSU + NoMount (experime
 done
 
 for mount_variant in NoMount ZeroMount; do
-  expected_driver=56ae6ae415f7ccf7e2ef868a6483c92534e9f951
+  expected_driver=980cce072b9f62406de0779b30b9632e8e0fcd25
   expected_susfs="$(susfs_v24_commit gki-android14-5.15)"
   expected_floor=2.4.0
   if [[ "$mount_variant" == ZeroMount ]]; then
