@@ -133,57 +133,45 @@ permissions:
   contents: read
 
 jobs:
-  reserve_release_tag:
-    name: Reserve immutable release tag
-    if: inputs.build_mode == 'Full build and publish release'
+  plan:
+    name: Plan build variants
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: write
     outputs:
-      release_tag: ${{ steps.reserve.outputs.release_tag }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      expected_packages: ${{ steps.plan.outputs.expected_packages }}
 
     steps:
-      - name: Reserve tag at the workflow commit
-        id: reserve
-        run: |
-          set -euo pipefail
-          RELEASE_TAG="kernel-build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! EXISTING_SHA="$(gh api "repos/${GH_REPO}/git/ref/tags/${RELEASE_TAG}" \
-            --jq '.object.sha' 2>/dev/null)"; then
-            EXISTING_SHA=""
-          fi
+      - name: Checkout pipeline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-          if [[ -n "$EXISTING_SHA" && "$EXISTING_SHA" != "$GITHUB_SHA" ]]; then
-            echo "::error::Reserved release tag ${RELEASE_TAG} points to ${EXISTING_SHA}, expected ${GITHUB_SHA}."
-            exit 1
-          fi
-          if [[ -z "$EXISTING_SHA" ]]; then
-            gh api "repos/${GH_REPO}/git/refs" \
-              --method POST \
-              -f "ref=refs/tags/${RELEASE_TAG}" \
-              -f "sha=${GITHUB_SHA}" >/dev/null
-          fi
-
-          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "[release] Reserved ${RELEASE_TAG} at ${GITHUB_SHA}."
+      - name: Plan matrix and release packages
+        id: plan
+        env:
+          INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
+          INPUT_BRANCH_MODE: ${{ inputs.branch_mode }}
+          INPUT_KERNEL_BRANCH: ${{ inputs.kernel_branch }}
+          INPUT_CLANG_CHOICE: ${{ inputs.clang_choice }}
+          INPUT_BUILD_MODE: ${{ inputs.build_mode }}
+          INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}
+          INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits }}
+          MATRIX_KERNEL_BRANCHES: ${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && '["16.0","17.0"]' || '["selected"]' }}
+          MATRIX_ROOT_SOLUTIONS: ${{ inputs.root_solution == 'Build all 3 featured SUSFS variants (batch)' && '["SukiSU Ultra + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' || inputs.root_solution == 'Build all 3 ZeroMount variants (batch)' && '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' || format('["{0}"]', inputs.root_solution) }}
+        run: bash scripts/plan-build.sh
 
   build:
     name: Build ${{ matrix.root_solution }}${{ matrix.kernel_branch != 'selected' && format(' | {0}', matrix.kernel_branch) || '' }}
-    needs: reserve_release_tag
-    if: ${{ always() && (needs.reserve_release_tag.result == 'success' || needs.reserve_release_tag.result == 'skipped') }}
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        kernel_branch: ${{ fromJSON(inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && '["16.0","17.0"]' || '["selected"]') }}
-        root_solution: ${{ fromJSON(inputs.root_solution == 'Build all 3 featured SUSFS variants (batch)' && '["SukiSU Ultra + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' || inputs.root_solution == 'Build all 3 ZeroMount variants (batch)' && '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' || format('["{0}"]', inputs.root_solution)) }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix).include }}
     concurrency:
-      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.branch_mode }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice }}-${{ inputs.rom_gki_module_compat }}-${{ inputs.op12_a16_source_commits }}-${{ inputs.build_mode }}
+      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.branch_mode }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice }}-${{ inputs.rom_gki_module_compat }}-${{ inputs.op12_a16_source_commits }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
       cancel-in-progress: true
 
     env:
@@ -199,18 +187,23 @@ jobs:
         id: resolve
         env:
           INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
-          INPUT_BRANCH_MODE: ${{ matrix.kernel_branch == 'selected' && inputs.branch_mode || 'I want to select the branch myself' }}
-          INPUT_KERNEL_BRANCH: ${{ matrix.kernel_branch == 'selected' && inputs.kernel_branch || matrix.kernel_branch }}
+          INPUT_BRANCH_MODE: manual
+          INPUT_KERNEL_BRANCH: ${{ matrix.lock.KERNEL_BRANCH }}
+          SOURCE_LOCK: ${{ toJSON(matrix.lock) }}
           INPUT_ANDROID_BATCH_BUILD: ${{ matrix.kernel_branch != 'selected' && '1' || '0' }}
           INPUT_CLANG_CHOICE: ${{ inputs.clang_choice }}
           INPUT_ROOT_SOLUTION: ${{ matrix.root_solution }}
           INPUT_BUILD_MODE: ${{ inputs.build_mode }}
           INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}
-          INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits }}
-        run: bash scripts/resolve-profile.sh
+        run: |
+          export RESOLVED_SOURCE_FILE="$RUNNER_TEMP/sources.env"
+          jq -er 'to_entries[] | "\(.key)=\(.value)"' <<< "$SOURCE_LOCK" > "$RESOLVED_SOURCE_FILE"
+          bash scripts/resolve-profile.sh
 
       - name: Set build metadata
         id: metadata
+        env:
+          BUILD_INPUT_HASH: ${{ hashFiles('scripts/resolve-profile.sh', 'scripts/compile-kernel.sh', 'scripts/lib/*.sh', 'scripts/patches/*.patch', 'scripts/download-clang.sh') }}
         run: bash scripts/set-build-metadata.sh
 
       - name: Restore AOSP Clang cache
@@ -229,9 +222,8 @@ jobs:
           path: .ccache
           key: ${{ env.CCACHE_KEY }}
           restore-keys: |
+            ${{ env.CCACHE_WEEK }}
             ${{ env.CCACHE_KEY_PREFIX }}-
-            ${{ runner.os }}-ccache-v2-${{ steps.resolve.outputs.soc }}-${{ steps.resolve.outputs.source_slug }}-
-            ${{ runner.os }}-ccache-v2-${{ steps.resolve.outputs.soc }}-
 
       - name: Restore AnyKernel3 cache
         if: inputs.build_mode != 'Patch/config validation only'
@@ -243,11 +235,15 @@ jobs:
             ${{ runner.os }}-anykernel3-
 
       - name: Clone kernel source
-        run: bash scripts/clone-sources.sh
+        run: |
+          trap 'echo "- Source checkout took ${SECONDS}s" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          bash scripts/clone-sources.sh
 
       - name: Download AOSP Clang
         if: inputs.build_mode != 'Patch/config validation only' && steps.clang-cache.outputs.cache-hit != 'true'
-        run: bash scripts/download-clang.sh
+        run: |
+          trap 'echo "- Clang download took ${SECONDS}s" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          bash scripts/download-clang.sh
 
       - name: Install build dependencies
         run: |
@@ -276,40 +272,6 @@ jobs:
             rsync \
             zip
 
-      - name: Reclaim hosted runner disk for kernel linking
-        if: inputs.build_mode != 'Patch/config validation only' && runner.environment == 'github-hosted'
-        run: |
-          set -euo pipefail
-          # These preinstalled SDKs are unused by this native kernel build.
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          df -h "${RUNNER_TEMP}"
-
-      - name: Set up build swap
-        if: inputs.build_mode != 'Patch/config validation only'
-        run: |
-          set -euo pipefail
-          SWAPFILE="${RUNNER_TEMP:-/tmp}/kernel-build-swapfile"
-          AVAILABLE_GB="$(df -BG --output=avail "${RUNNER_TEMP:-/tmp}" | tail -n 1 | tr -dc '0-9')"
-          SWAP_GB=32
-          # Keep disk space for object files and the final kernel package.
-          if (( AVAILABLE_GB < SWAP_GB + 12 )); then
-            SWAP_GB=$((AVAILABLE_GB - 12))
-          fi
-          if (( SWAP_GB < 8 )); then
-            echo '::error::Insufficient disk space for kernel build swap.'
-            exit 1
-          fi
-          if ! swapon --show=NAME --noheadings | grep -Fxq "$SWAPFILE"; then
-            sudo rm -f "$SWAPFILE"
-            sudo fallocate -l "${SWAP_GB}G" "$SWAPFILE"
-            sudo chmod 600 "$SWAPFILE"
-            sudo mkswap "$SWAPFILE"
-            sudo swapon "$SWAPFILE"
-          fi
-          sudo sysctl vm.swappiness=60
-          free -h
-          swapon --show
-
       - name: Validate AOSP Clang
         if: inputs.build_mode != 'Patch/config validation only'
         run: |
@@ -319,12 +281,24 @@ jobs:
           "${GITHUB_WORKSPACE}/toolchains/${CLANG_VERSION}/bin/clang" --version | head -n 1
 
       - name: Apply integrations and build
+        id: compile
         run: bash "${GITHUB_WORKSPACE}/scripts/compile-kernel.sh"
+
+      - name: Cache verified packaging tools
+        if: inputs.build_mode != 'Patch/config validation only' && (env.SOC == 'sm8650' || contains(matrix.ksu_type, 'KPM'))
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .packaging-tools
+          key: magisk-apk-${{ hashFiles('scripts/make-anykernel-zip.sh') }}
 
       - name: Make device-checked AnyKernel3 package
         id: package
         if: inputs.build_mode != 'Patch/config validation only'
-        run: bash scripts/make-anykernel-zip.sh
+        env:
+          MAGISK_CACHE_DIR: ${{ github.workspace }}/.packaging-tools
+        run: |
+          trap 'echo "- Packaging took ${SECONDS}s" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          bash scripts/make-anykernel-zip.sh
 
       - name: Publish build diagnostics
         if: always() && steps.resolve.outcome == 'success'
@@ -337,7 +311,7 @@ jobs:
           name: ${{ steps.metadata.outputs.artifact_name }}
           if-no-files-found: error
           retention-days: 14
-          compression-level: 6
+          compression-level: 1
           path: ${{ github.workspace }}/release-assets/
 
       - name: Upload build diagnostics
@@ -369,8 +343,16 @@ jobs:
             ${{ github.workspace }}/${{ steps.resolve.outputs.soc }}/out/Module.symvers
             ${{ github.workspace }}/${{ steps.resolve.outputs.soc }}/out/vmlinux.symvers
 
+      - name: Check for cached objects
+        id: cache-check
+        if: always() && !startsWith(steps.ccache-restore.outputs.cache-matched-key, env.CCACHE_WEEK) && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true'
+        run: |
+          if [[ -d .ccache && -n "$(find .ccache -type f -name '*R' -print -quit)" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Save ccache
-        if: always() && inputs.build_mode != 'Patch/config validation only' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-restore.outputs.cache-primary-key != '' && hashFiles('.ccache/**') != ''
+        if: always() && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-restore.outputs.cache-primary-key != '' && steps.cache-check.outputs.ready == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
@@ -379,16 +361,16 @@ jobs:
   release:
     name: Publish GitHub Release
     if: inputs.build_mode == 'Full build and publish release'
-    needs: [reserve_release_tag, build]
+    needs: [plan, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ needs.reserve_release_tag.outputs.release_tag }}
-      RELEASE_NAME: ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || '' }} | r${{ github.run_number }}.${{ github.run_attempt }}
+      RELEASE_NAME: ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || '' }} | r${{ github.run_number }}
 
     steps:
       - name: Checkout release staging script
@@ -396,72 +378,25 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select the latest release packages
+        id: artifacts
+        env:
+          EXPECTED_PACKAGE_VARIANTS: ${{ needs.plan.outputs.expected_packages }}
+        run: bash scripts/select-release-artifacts.sh
+
       - name: Download verified build outputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: kernel-package-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: release-packages
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          artifact-ids: ${{ steps.artifacts.outputs.artifact_ids }}
+          path: ${{ steps.artifacts.outputs.download_path }}
 
       - name: Verify and stage release assets
+        env:
+          BUILD_PLAN: ${{ needs.plan.outputs.matrix }}
+          RELEASE_ARTIFACTS: ${{ steps.artifacts.outputs.artifacts }}
         run: bash scripts/stage-release-assets.sh
 
-      - name: Create or update release
-        run: |
-          set -euo pipefail
-          ASSET_DIR="${GITHUB_WORKSPACE}/release-assets"
-          NOTES_FILE="${ASSET_DIR}/release-notes.md"
-
-          ensure_release() {
-            local attempt
-            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-              gh release edit "$RELEASE_TAG" --title "$RELEASE_NAME" --notes-file "$NOTES_FILE"
-              return 0
-            fi
-            for attempt in 1 2 3; do
-              if timeout 90 gh release create "$RELEASE_TAG" \
-                --verify-tag \
-                --title "$RELEASE_NAME" \
-                --notes-file "$NOTES_FILE"; then
-                return 0
-              fi
-              gh release view "$RELEASE_TAG" >/dev/null 2>&1 && return 0
-              sleep $((attempt * 5))
-            done
-            echo "::error::GitHub denied release creation for the pre-reserved tag ${RELEASE_TAG}. Confirm that this job's setup log grants Contents: write."
-            return 1
-          }
-
-          upload_asset() {
-            local file="$1"
-            local attempt
-            for attempt in 1 2 3; do
-              timeout 240 gh release upload "$RELEASE_TAG" "$file" --clobber && return 0
-              sleep $((attempt * 5))
-            done
-            return 1
-          }
-
-          ensure_release
-          for asset in "$ASSET_DIR"/*.zip "$ASSET_DIR"/Image-* "$ASSET_DIR"/build-info-*.json "$ASSET_DIR"/SHA256SUMS-*; do
-            upload_asset "$asset"
-          done
-
-  cleanup_failed_build_tag:
-    name: Remove unused release tag
-    if: ${{ always() && inputs.build_mode == 'Full build and publish release' && needs.reserve_release_tag.result == 'success' && needs.build.result != 'success' }}
-    needs: [reserve_release_tag, build]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ needs.reserve_release_tag.outputs.release_tag }}
-
-    steps:
-      - name: Delete reserved tag after failed build
-        run: |
-          set -euo pipefail
-          gh api "repos/${GH_REPO}/git/refs/tags/${RELEASE_TAG}" --method DELETE
-          echo "[release] Removed unused tag ${RELEASE_TAG}."
+      - name: Upload assets and publish release
+        run: bash scripts/publish-release.sh

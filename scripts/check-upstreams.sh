@@ -72,6 +72,9 @@ done
 if [[ "$STATUS" -ne 0 ]]; then
   echo "::error::One or more upstream profiles failed to resolve."
 fi
+if [[ "$STATUS" == 0 && -n "${UPSTREAM_SNAPSHOT:-}" ]]; then
+  python3 "$SCRIPT_DIR/upstream-report.py" "$TMP_DIR" "${PREVIOUS_SNAPSHOT:?}" "$UPSTREAM_SNAPSHOT" >> "$GITHUB_STEP_SUMMARY"
+fi
 if [[ -n "$LOCAL_SUMMARY" ]]; then
   cat "$LOCAL_SUMMARY"
 fi

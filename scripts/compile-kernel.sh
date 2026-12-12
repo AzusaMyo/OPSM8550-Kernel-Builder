@@ -67,6 +67,13 @@ publish_performance_summary() {
     echo "- Config/patch time: ${CONFIG_SECONDS}s"
     echo "- Compile time: ${COMPILE_SECONDS}s"
     echo "- Script total: ${elapsed}s"
+    if [[ -s build-resources.log ]]; then
+      awk '/^sample / {
+        if ($2 > ram) ram=$2
+        if ($3 > swap) swap=$3
+        if (!n++ || $4 < disk) disk=$4
+      } END {if(n) printf "- Sampled peak RAM %.1f GiB, peak swap %.1f GiB, minimum free disk %.1f GiB\n",ram/1024,swap/1024,disk/1024}' build-resources.log
+    fi
     if command -v ccache >/dev/null 2>&1; then
       echo
       echo '```text'
@@ -92,7 +99,7 @@ export ARCH=arm64
 export SUBARCH=arm64
 export LLVM=1
 export LLVM_IAS=1
-export CCACHE_DIR="${GITHUB_WORKSPACE}/.ccache"
+export CCACHE_DIR="${CCACHE_DIR:-${GITHUB_WORKSPACE}/.ccache}"
 export CCACHE_BASEDIR="${GITHUB_WORKSPACE}"
 export CCACHE_NOHASHDIR=true
 export CCACHE_COMPILERCHECK=content
@@ -368,12 +375,19 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
   exit 0
 fi
 
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  BUILD_PHASE="kernel build storage"
+  bash "${SCRIPT_DIR}/prepare-build-storage.sh" out/.config
+fi
+
 BUILD_PHASE="kernel compilation"
 COMPILE_STARTED_AT="$(date +%s)"
 (
   while true; do
     {
       echo "==== BUILD RESOURCES $(date -u +'%Y-%m-%d %H:%M:%S UTC') ===="
+      LC_ALL=C free -m | awk -v disk="$(df -BM --output=avail . | awk 'NR==2 {print $1+0}')" \
+        '/^Mem:/ {ram=$3} /^Swap:/ {print "sample",ram,$3,disk}'
       free -h
       df -h .
       ps -C ld.lld -o pid,rss,vsz,pcpu,etime,comm || true

@@ -7,14 +7,21 @@ Shell implementation used by the GitHub Actions workflows.
 | Script | Purpose |
 | --- | --- |
 | `check-upstreams.sh` | Resolves all supported profiles against live upstream refs for the scheduled health workflow. |
+| `check-upstream-integrations.sh` | Resolves one source pair and smoke-tests each integration in a fresh checkout using shared local Git objects. |
 | `resolve-profile.sh` | Resolves a valid device/source profile, branch, toolchain, add-ons, and every upstream input to exact commits. |
+| `plan-build.sh` | Resolves one kernel/modules lock per branch and maps it to every planned variant. |
 | `set-build-metadata.sh` | Assigns package/diagnostics artifact names and branch-specific cache keys; Android batches add A16/A17 labels. |
 | `clone-sources.sh` | Fetches exact kernel and modules commits in parallel and prepares the official OnePlus layout when required. |
 | `download-clang.sh` | Downloads and validates an AOSP Clang directory from an exact pinned Gitiles commit, retrying incomplete archives before installing from staging. |
 | `compile-kernel.sh` | Applies integrations, generates config, performs validation-only runs or a full ccache-backed build, and reports timing/cache metrics. |
+| `prepare-build-storage.sh` | Checks available disk space and provisions swap according to the generated kernel config. |
 | `make-anykernel-zip.sh` | Creates a device-checked AnyKernel3 ZIP, provenance manifest, release notes, raw Image asset, and SHA-256 checksums. |
 | `publish-diagnostics.sh` | Appends config, KPM, SUSFS, NoMount, and ZeroMount proof files to the job summary. |
-| `stage-release-assets.sh` | Verifies and merges matrix artifacts into a release, preserving per-variant manifests/checksums and rejecting filename collisions. |
+| `select-release-artifacts.sh` | Selects the newest available artifact for each planned variant across attempts of the same run. |
+| `stage-release-assets.sh` | Verifies and merges the selected packages, preserving per-variant manifests and checksums. |
+| `verify-release.py` | Checks the selection and manifests against the plan, streams ZIP entries and compares embedded files. |
+| `upstream-report.py` | Compares the resolved profile snapshot with the previous successful run. |
+| `publish-release.sh` | Uploads the staged files to a draft and publishes it after all uploads succeed. |
 
 ## Shared libraries
 
@@ -70,6 +77,34 @@ Shell implementation used by the GitHub Actions workflows.
 
 ## Tests
 
+Run these commands from the repository root. The offline suite needs Bash 4+,
+GNU coreutils, awk, sed and patch, Git, jq, Python 3.9+, a C toolchain,
+ShellCheck, zip and unzip. Install actionlint for workflow validation.
+On macOS with Homebrew and the Xcode command line tools installed, run
+
+```sh
+brew install bash coreutils gawk gnu-sed gpatch jq shellcheck actionlint
+bash scripts/tests/offline.sh
+actionlint
+```
+
+The offline runner loads `tests/host-tools.sh` to select GNU programs on
+macOS. To run the additional network tests in Bash or zsh, use
+
+```sh
+. scripts/tests/host-tools.sh
+bash scripts/tests/finasu-manager-test.sh
+bash scripts/tests/finasu-features-test.sh
+bash scripts/tests/ksu-uapi-test.sh
+bash scripts/check-upstreams.sh
+```
+
+`tests/pipeline-test.py` uses temporary command stubs to test storage bounds,
+existing swap, draft creation, failed uploads, retries, published releases,
+tag mismatches and upstream diffs. It performs no privileged or remote writes.
+`tests/android-batch-test.py` checks manual pins, per-branch resolution,
+cross-attempt selection and malformed packages with recomputed checksums.
+
 `tests/profile-data-test.sh` verifies all supported profile mappings and keeps
 the workflow dropdown synchronized with the mapping library. It also checks
 representative root, Clang, KPM, SUSFS, NoMount, and Android version decisions.
@@ -114,8 +149,9 @@ and rejects unsupported profiles or an unexpanded batch selection. Real
 packaging fixtures check both version gates and A16/A17 filename suffixes.
 `tests/android-batch-test.py` runs metadata generation and release staging for
 six root/version variants with identical source commits and timestamps. It
-checks independent artifacts/caches, retained manifests and checksums, and
-rejection of corrupted files or colliding asset names.
+checks independent artifacts, stable cache keys, mixed-attempt package selection,
+retained manifests and checksums, and rejection of missing or corrupted packages
+and colliding asset names.
 
 The push/PR validation workflow runs Bash syntax checks, ShellCheck, these
 offline tests, and actionlint. A separate `tests/ksu-uapi-test.sh` integration
@@ -137,6 +173,9 @@ SukiSU Ultra + SUSFS + NoMount + KPM preset, and BakaSU + SUSFS + NoMount on
 representative SM7550, SM8450, SM8550 (including crDroid), and SM8650 sources,
 including targeted
 integration object compilation and a LunarisOS OnePlus 11 baseline smoke test.
+`tests/upstream-integrations-test.py` checks that shallow sources are fetched
+once, modifications stay in the individual checkouts, and the group continues
+after a variant fails.
 
 ## Conventions
 

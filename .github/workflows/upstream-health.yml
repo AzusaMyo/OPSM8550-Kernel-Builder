@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: upstream-health-${{ github.ref }}
@@ -23,90 +24,120 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Retrieve previous successful snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh run list --workflow upstream-health.yml --branch "$GITHUB_REF_NAME" --status success \
+            --limit 2 --json databaseId --jq "map(select(.databaseId < $GITHUB_RUN_ID))[0].databaseId // empty")" || {
+              echo "::warning::Could not list previous runs."
+              exit 0
+            }
+          if [[ -n "$previous" ]]; then
+            gh run download "$previous" -n upstream-snapshot -D "$RUNNER_TEMP/previous" ||
+              echo "::warning::Previous snapshot unavailable."
+          fi
+
       - name: Resolve exact upstream commits
+        env:
+          PREVIOUS_SNAPSHOT: ${{ runner.temp }}/previous/upstream.json
+          UPSTREAM_SNAPSHOT: ${{ runner.temp }}/upstream.json
         run: bash scripts/check-upstreams.sh
 
+      - name: Save upstream snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-snapshot
+          path: ${{ runner.temp }}/upstream.json
+          overwrite: true
+          retention-days: 60
+          if-no-files-found: error
+
   patch-smoke:
-    name: ${{ matrix.integration }} smoke ${{ matrix.profile }}
+    name: Integration smoke tests for ${{ matrix.profile }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        integration:
-          - KernelSU-Next + SUSFS + NoMount (experimental)
-          - BakaSU + SUSFS + NoMount (experimental)
-          - SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
-          - SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
-        profile:
-          - SM7550 | OnePlus Nord CE4 | development
-          - SM7550 | OnePlus Nord CE4 | crDroid (recommended for crDroid)
-          - SM8450 | OnePlus 10T / Ace Pro | LineageOS community
-          - SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
-          - SM8550 | OnePlus 11 / 12R | crDroid
-          - SM8650 | OnePlus 12 | LineageOS (recommended)
         include:
-          - integration: FinaSU + SUSFS + NoMount (experimental)
-            profile: SM7550 | OnePlus Nord CE4 | development
-          - integration: FinaSU + SUSFS + NoMount (experimental)
-            profile: SM8450 | OnePlus 10T / Ace Pro | LineageOS community
-          - integration: FinaSU + SUSFS + NoMount (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | crDroid
-          - integration: FinaSU + SUSFS + NoMount (experimental)
-            profile: SM8650 | OnePlus 12 | LineageOS (recommended)
-          - integration: FinaSU (experimental)
-            profile: SM7550 | OnePlus Nord CE4 | development
-          - integration: FinaSU (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | crDroid
-          - integration: FinaSU (experimental)
-            profile: SM8450 | OnePlus 10T / Ace Pro | LineageOS community
-          - integration: FinaSU (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
-          - integration: FinaSU (experimental)
-            profile: SM8650 | OnePlus 12 | LineageOS (recommended)
-          - integration: KernelSU-Next + SUSFS + ZeroMount (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
-          - integration: BakaSU + SUSFS + ZeroMount (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
-          - integration: BakaSU + SUSFS + ZeroMount (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | crDroid
-          - integration: No root changes
-            profile: SM8450 | OnePlus 10 Pro | OnePlus official
-          - integration: No root changes
-            profile: SM8550 | OnePlus 11 | OnePlus official
-          - integration: No root changes
-            profile: SM8550 | OnePlus 12R | OnePlus official
-          - integration: No root changes
-            profile: SM8650 | OnePlus 12 | OnePlus official
-          - integration: SukiSU Ultra + KPM (experimental)
-            profile: SM8550 | OnePlus 11 / 12R | crDroid
-          - integration: No root changes
-            profile: SM8550 | OnePlus 11 | LunarisOS
-          - integration: No root changes
-            profile: SM8550 | OnePlus 12R | Lunaris-AOSP
-          - integration: No root changes
-            profile: SM8650 | OnePlus 12 | crDroid
-          - integration: SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
-            profile: SM8650 | OnePlus 12 | crDroid
+          - profile: SM7550 | OnePlus Nord CE4 | development
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+              FinaSU + SUSFS + NoMount (experimental)
+              FinaSU (experimental)
+          - profile: SM7550 | OnePlus Nord CE4 | crDroid (recommended for crDroid)
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+          - profile: SM8450 | OnePlus 10T / Ace Pro | LineageOS community
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+              FinaSU + SUSFS + NoMount (experimental)
+              FinaSU (experimental)
+          - profile: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+              FinaSU (experimental)
+              KernelSU-Next + SUSFS + ZeroMount (experimental)
+              BakaSU + SUSFS + ZeroMount (experimental)
+          - profile: SM8550 | OnePlus 11 / 12R | crDroid
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+              FinaSU + SUSFS + NoMount (experimental)
+              FinaSU (experimental)
+              BakaSU + SUSFS + ZeroMount (experimental)
+              SukiSU Ultra + KPM (experimental)
+          - profile: SM8650 | OnePlus 12 | LineageOS (recommended)
+            integrations: |
+              KernelSU-Next + SUSFS + NoMount (experimental)
+              BakaSU + SUSFS + NoMount (experimental)
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
+              FinaSU + SUSFS + NoMount (experimental)
+              FinaSU (experimental)
+          - profile: SM8450 | OnePlus 10 Pro | OnePlus official
+            integrations: |
+              No root changes
+          - profile: SM8550 | OnePlus 11 | OnePlus official
+            integrations: |
+              No root changes
+          - profile: SM8550 | OnePlus 12R | OnePlus official
+            integrations: |
+              No root changes
+          - profile: SM8650 | OnePlus 12 | OnePlus official
+            integrations: |
+              No root changes
+          - profile: SM8550 | OnePlus 11 | LunarisOS
+            integrations: |
+              No root changes
+          - profile: SM8550 | OnePlus 12R | Lunaris-AOSP
+            integrations: |
+              No root changes
+          - profile: SM8650 | OnePlus 12 | crDroid
+            integrations: |
+              No root changes
+              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
     steps:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Resolve exact upstream commits
-        env:
-          INPUT_BUILD_PROFILE: ${{ matrix.profile }}
-          INPUT_BRANCH_MODE: Use the recommended branch automatically
-          INPUT_KERNEL_BRANCH: ""
-          INPUT_CLANG_CHOICE: Recommended (auto-select based on branch)
-          INPUT_ROOT_SOLUTION: ${{ matrix.integration }}
-          INPUT_BUILD_MODE: Patch/config validation only
-        run: bash scripts/resolve-profile.sh
-
-      - name: Clone exact source revisions
-        run: bash scripts/clone-sources.sh
 
       - name: Install validation dependencies
         run: |
@@ -128,5 +159,8 @@ jobs:
             patch \
             rsync
 
-      - name: Apply integrations and validate config
-        run: bash scripts/compile-kernel.sh
+      - name: Resolve, share sources, and smoke-test integrations
+        env:
+          INPUT_BUILD_PROFILE: ${{ matrix.profile }}
+          INPUT_ROOT_SOLUTIONS: ${{ matrix.integrations }}
+        run: bash scripts/check-upstream-integrations.sh

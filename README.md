@@ -337,6 +337,12 @@ Use automatic branch selection, or select an existing `lineage-*` branch that
 matches the installed ROM. Missing branches fail immediately with a source URL
 and a selection hint, before optional root or patch dependencies are queried.
 
+## Local checks
+
+Run `bash scripts/tests/offline.sh` from the repository root, then run
+`actionlint`. See [local test setup](scripts/README.md#tests) for macOS
+dependencies and the separate network tests.
+
 ## Build performance
 
 The full build passes `CC="ccache clang"` and host compiler wrappers directly
@@ -347,17 +353,25 @@ commit, which improves repeat-build cache hits.
 The workflow also:
 
 - clones kernel and modules repositories in parallel at exact commits
-- caches the exact pinned AOSP Clang archive
+- caches the pinned AOSP Clang toolchain and checks the cached packaging APK
+  against its pinned SHA-256 before reuse
 - restores a profile/branch/compiler-specific 3 GB compressed ccache
 - reports config, compile, total time, and ccache statistics in the job summary
-- reclaims unused hosted runner SDKs and creates up to 32 GB of swap for Full LTO
-- records memory, disk, and linker resource usage during full builds
+- reclaims hosted runner SDKs only when the generated config and available
+  space call for it. The runner reserves 12 GiB for objects and aims for
+  48 GiB of RAM plus swap with Full LTO, or 24 GiB otherwise. Existing swap
+  counts toward the target. Additional swap is capped at 32 GiB
+- samples memory, disk and linker usage every 30 seconds during compilation
+  and reports sampled peak RAM, peak swap and minimum free disk space
+- uses compression level 1 for package uploads and level 6 for diagnostics
 
 GitHub cache entries are an optimization only. A build remains able to download
 or regenerate every cached input.
-Each run saves a fresh ccache snapshot while restoring earlier matching runs,
-so an empty cache from an early failure cannot prevent later builds from saving
-their compiled objects.
+The first successful compile with cached objects in a UTC week saves a
+snapshot keyed by the week, source commits and build inputs. Later builds
+reuse a matching weekly snapshot for the same profile, branch, compiler,
+root and compatibility settings. If no weekly snapshot exists, an older
+snapshot can warm the cache. Concurrent cold builds can still race to save.
 
 ## Safe packaging and provenance
 
@@ -395,7 +409,22 @@ GitHub Actions uploads these release-ready files as one flat package artifact.
 Build logs and configuration are kept in a separate diagnostics artifact,
 along with `kpm-source-proof.txt` and `kpm-proof.txt` when KPM is selected (and
 equivalent SUSFS/NoMount proofs for those presets). The release job downloads
-only the package artifact and verifies its checksums before publishing.
+the newest package for every planned variant. The plan resolves each branch’s
+kernel and modules commits once, including any requested manual pins. All
+root variants on that branch use that pair. When retrying failed jobs,
+earlier packages must still match the plan and builder commit.
+
+Before publication, staging checks the SHA-256 list, reads every ZIP entry
+to verify CRCs and compares the embedded Image and manifest byte for byte
+with the standalone files. It checks the manifest against the planned device,
+Android version, branches, commits, compiler, root and compatibility settings.
+If an older package conflicts with a new plan, rebuild the entire matrix.
+
+The scheduled health check compares recommended profiles with the previous
+successful run on the same branch. It reports branch, commit and compiler
+changes in the job summary and keeps `upstream.json` for 60 days. The first
+run or an unavailable snapshot establishes a new baseline. This report does
+not update any pinned versions.
 
 The same `build-info.json` is embedded in the flashable ZIP. Keep a known-good
 stock boot image available and never flash a package whose device check does
@@ -403,13 +432,12 @@ not match the phone.
 
 ## CI security and reliability
 
-The tag-reservation job has `contents: write` but checks out and executes no
-repository or external source. The build job keeps read-only repository
-permissions and does not persist checkout credentials, so external kernel
-Makefiles never run with release write credentials. After a successful build,
-the separate publication job receives `contents: write`, verifies the reserved
-tag and artifact checksums, and creates the Release. A failed build removes its
-unused reserved tag automatically.
+The build job keeps read-only repository permissions and does not persist
+checkout credentials. The separate publication job has `contents: write`. It
+verifies the full set of packages before creating or reusing a tag at the
+workflow commit. It uploads assets to a draft, then publishes the Release.
+Each workflow run has one release tag, shared by its attempts. A retry can
+finish a draft, and a published Release completes the run's publication.
 
 Network Git operations use bounded retries. Release creation and asset uploads
 are idempotent, time-limited, and retried, preventing a stalled upload from
@@ -429,15 +457,17 @@ Pushes and pull requests run:
 
 - Bash syntax checks
 - ShellCheck at warning severity
-- offline tests for all thirteen profile mappings, root mappings (including the
+- offline tests for all fourteen profile mappings, root mappings (including the
   three ZeroMount variants), Clang selection, KPM configuration, SUSFS
   selection/version floor, NoMount/ZeroMount selection and wiring,
   Android version inference, and workflow option synchronization
 - actionlint for all workflow files
 
 `Check upstream health` runs every Monday and can also be started manually. It
-resolves exact commits for all thirteen profiles, then runs a
-smoke-test matrix: KernelSU-Next + SUSFS + NoMount, SukiSU Ultra + SUSFS +
+resolves exact commits for all fourteen profiles and runs its integration smoke
+tests grouped by profile. Each group installs dependencies and fetches its
+kernel and modules commits once. Every integration gets a fresh checkout
+backed by those shared Git objects. KernelSU-Next + SUSFS + NoMount, SukiSU Ultra + SUSFS +
 NoMount + KPM
 (including the crDroid OnePlus 12 / Android 6.1 vendor include drift),
 and BakaSU + SUSFS + NoMount are validated on representative SM7550 (including

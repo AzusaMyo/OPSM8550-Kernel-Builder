@@ -131,6 +131,23 @@ if [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
   fi
   KERNEL_COMMIT="${BASH_REMATCH[1]}"
   MODULES_COMMIT="${BASH_REMATCH[2]}"
+elif [[ -n "${RESOLVED_SOURCE_FILE:-}" ]]; then
+  declare -A source_lock=()
+  while IFS='=' read -r key value; do
+    source_lock["$key"]="$value"
+  done < "$RESOLVED_SOURCE_FILE"
+  if [[ "${source_lock[PROFILE_ID]:-}" != "$PROFILE_ID" ||
+        "${source_lock[KERNEL_REPO]:-}" != "$KERNEL_REPO" ||
+        "${source_lock[MODULES_REPO]:-}" != "$MODULES_REPO" ||
+        "${source_lock[KERNEL_BRANCH]:-}" != "$KERNEL_BRANCH" ||
+        "${source_lock[MODULES_BRANCH]:-}" != "$MODULES_BRANCH" ||
+        ! "${source_lock[KERNEL_COMMIT]:-}" =~ ^[0-9a-f]{40}$ ||
+        ! "${source_lock[MODULES_COMMIT]:-}" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "::error::Resolved upstream sources do not match $PROFILE_ID ($KERNEL_BRANCH / $MODULES_BRANCH)."
+    exit 1
+  fi
+  KERNEL_COMMIT="${source_lock[KERNEL_COMMIT]}"
+  MODULES_COMMIT="${source_lock[MODULES_COMMIT]}"
 else
   # Validate source branches before resolving optional root/patch dependencies.
   KERNEL_COMMIT="$(git_resolve_branch_commit "$KERNEL_REPO" "$KERNEL_BRANCH")"

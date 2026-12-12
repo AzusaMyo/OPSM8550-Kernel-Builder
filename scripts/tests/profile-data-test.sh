@@ -75,14 +75,6 @@ if grep -Fq 'CCACHE_PREFIX' "$WORKFLOW_FILE"; then
 fi
 grep -Fq 'CCACHE_KEY_PREFIX' "$WORKFLOW_FILE" \
   || fail "workflow is missing the cache-key-only ccache prefix"
-grep -Fq 'RELEASE_TAG="kernel-build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' "$WORKFLOW_FILE" \
-  || fail "release workflow is missing its immutable tag reservation"
-grep -Fq 'if ! EXISTING_SHA="$(gh api' "$WORKFLOW_FILE" \
-  || fail "release tag lookup must distinguish a missing tag from an existing SHA"
-grep -Fq 'gh release create "$RELEASE_TAG"' "$WORKFLOW_FILE" \
-  || fail "release workflow must publish the pre-reserved tag"
-grep -Fq 'gh api "repos/${GH_REPO}/git/refs/tags/${RELEASE_TAG}" --method DELETE' "$WORKFLOW_FILE" \
-  || fail "release workflow must clean up a reserved tag after a failed build"
 for validation_workflow in "$WORKFLOW_FILE" "$UPSTREAM_HEALTH_WORKFLOW"; do
   grep -Eq '^[[:space:]]+lld \\' "$validation_workflow" \
     || fail "$validation_workflow is missing the LLVM linker"
@@ -126,12 +118,9 @@ if grep -Fq 'Kernel-SU/AnyKernel3.git' "$RESOLVER_SCRIPT"; then
 fi
 grep -Fq 'profile: SM8650 | OnePlus 12 | crDroid' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise the crDroid SM8650 certificate compatibility path"
-grep -Fq 'integration: SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
-  || fail "upstream health must exercise the featured KPM integration"
 awk '
-  /integration: SukiSU Ultra \+ SUSFS \+ NoMount \+ KPM \(experimental\)/ { kpm = 1; next }
-  kpm && /profile: SM8650 \| OnePlus 12 \| crDroid/ { found = 1; exit }
-  kpm && /integration:/ { kpm = 0 }
+  /- profile:/ { op12 = /profile: SM8650 \| OnePlus 12 \| crDroid$/ }
+  op12 && /SukiSU Ultra \+ SUSFS \+ NoMount \+ KPM \(experimental\)/ { found = 1; exit }
   END { exit !found }
 ' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise KPM on the crDroid OnePlus 12 source"
@@ -165,7 +154,7 @@ assert_eq "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y" "$KERNEL_MAKE_FLAGS" 
 resolve_build_profile "SM8550 | OnePlus 11 / 12R | crDroid"
 assert_eq "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_SALAMI_DTB=y CONFIG_ASTON_DTB=y" \
   "$KERNEL_MAKE_FLAGS" "OnePlus 11 / 12R crDroid make flags"
-grep -Fq -- '- SM8550 | OnePlus 11 / 12R | crDroid' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'profile: SM8550 | OnePlus 11 / 12R | crDroid' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise the crDroid SM8550 source"
 grep -Fq 'device_kernel_make_flags: ($kernel_make_flags | split(" ") | map(select(length > 0)))' "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "build provenance does not record device kernel make flags"
@@ -303,15 +292,15 @@ grep -Fq -- '- SukiSU Ultra + SUSFS + KPM (experimental)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the combined SukiSU SUSFS/KPM root option"
 grep -Fq -- '- SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the combined SukiSU SUSFS/NoMount/KPM root option"
-grep -Fq -- '- SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing the combined SukiSU SUSFS/NoMount/KPM preset"
-grep -Fq -- '- KernelSU-Next + SUSFS + NoMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'KernelSU-Next + SUSFS + NoMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing KernelSU-Next NoMount"
-grep -Fq -- '- integration: KernelSU-Next + SUSFS + ZeroMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'KernelSU-Next + SUSFS + ZeroMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing KernelSU-Next ZeroMount"
-grep -Fq -- '- integration: BakaSU + SUSFS + ZeroMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'BakaSU + SUSFS + ZeroMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing BakaSU ZeroMount"
-grep -Fq -- '- SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing SukiSU ZeroMount"
 grep -Fq 'SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)' "$RESOLVER_SCRIPT" \
   || fail "resolver does not route all SukiSU presets to SukiSU Ultra"

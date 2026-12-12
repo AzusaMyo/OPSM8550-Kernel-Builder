@@ -27,6 +27,8 @@ clone_repo() {
   local commit="$3"
   local dest="$4"
   local label="$5"
+  local local_source="$6"
+  local source_git_dir
 
   echo "[clone] $label -> $repo ($branch at $commit) into $dest"
   mkdir -p "$(dirname "$dest")"
@@ -37,18 +39,36 @@ clone_repo() {
 
   git init -q "$dest"
   git -C "$dest" remote add origin "$repo"
-  git_fetch_retry "$dest" --depth=1 --no-tags origin "$commit" \
-    || { echo "::error::Failed to fetch $label commit '$commit' for branch '$branch': $repo"; exit 1; }
-  git -C "$dest" checkout -q --detach FETCH_HEAD
+  if [[ -n "$local_source" ]]; then
+    test "$(git -C "$local_source" rev-parse HEAD)" = "$commit" \
+      || { echo "::error::Shared $label checkout does not match '$commit'."; exit 1; }
+    source_git_dir="$(git -C "$local_source" rev-parse --absolute-git-dir)"
+    # Git clone --shared falls back to copying objects from a shallow source.
+    # Set up the local alternate explicitly and preserve its history boundary.
+    printf '%s\n' "$source_git_dir/objects" > "$dest/.git/objects/info/alternates"
+    if [[ -f "$source_git_dir/shallow" ]]; then
+      cp "$source_git_dir/shallow" "$dest/.git/shallow"
+    fi
+  else
+    git_fetch_retry "$dest" --depth=1 --no-tags origin "$commit" \
+      || { echo "::error::Failed to fetch $label commit '$commit' for branch '$branch': $repo"; exit 1; }
+  fi
+  if [[ "${FETCH_SOURCE_OBJECTS_ONLY:-0}" == 1 ]]; then
+    git -C "$dest" update-ref --no-deref HEAD "$commit"
+  else
+    git -C "$dest" checkout -q --detach "$commit"
+  fi
   test "$(git -C "$dest" rev-parse HEAD)" = "$commit" \
     || { echo "::error::$label checkout did not match resolved commit '$commit'."; exit 1; }
 }
 
 # Kick off modules clone in background; kernel clone in foreground.
-clone_repo "$MODULES_REPO" "$MODULES_BRANCH" "$MODULES_COMMIT" "$MODULES_CLONE_DIR" "modules repo" &
+clone_repo "$MODULES_REPO" "$MODULES_BRANCH" "$MODULES_COMMIT" "$MODULES_CLONE_DIR" "modules repo" \
+  "${LOCAL_SOURCE_ROOT:+$LOCAL_SOURCE_ROOT/$MODULES_CLONE_DIR}" &
 MODULES_PID=$!
 
-clone_repo "$KERNEL_REPO" "$KERNEL_BRANCH" "$KERNEL_COMMIT" "$KERNEL_CLONE_DIR" "kernel repo"
+clone_repo "$KERNEL_REPO" "$KERNEL_BRANCH" "$KERNEL_COMMIT" "$KERNEL_CLONE_DIR" "kernel repo" \
+  "${LOCAL_SOURCE_ROOT:+$LOCAL_SOURCE_ROOT/$SOC}"
 
 if ! wait "$MODULES_PID"; then
   echo "::error::Background modules repo clone failed."

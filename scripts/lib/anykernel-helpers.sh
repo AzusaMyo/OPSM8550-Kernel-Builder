@@ -347,8 +347,12 @@ install_anykernel_arm64_magiskboot() {
     magiskboot_file="$temp_dir/magiskboot"
     busybox_file="$temp_dir/busybox"
 
+    local cached="${MAGISK_CACHE_DIR:-}/$expected_apk_sha256.apk"
     if [[ -n "$local_apk" ]]; then
       cp "$local_apk" "$apk_file"
+    elif [[ -n "${MAGISK_CACHE_DIR:-}" && -f "$cached" ]] &&
+         printf '%s  %s\n' "$expected_apk_sha256" "$cached" | sha256sum --check --status; then
+      cp "$cached" "$apk_file"
     else
       curl --retry 5 --retry-delay 3 --retry-all-errors -fL "$apk_url" -o "$apk_file"
     fi
@@ -356,6 +360,10 @@ install_anykernel_arm64_magiskboot() {
       echo "::error::Magisk APK checksum verification failed."
       return 1
     }
+    if [[ -n "${MAGISK_CACHE_DIR:-}" && -z "$local_apk" ]]; then
+      mkdir -p "$MAGISK_CACHE_DIR"
+      cp "$apk_file" "$cached"
+    fi
     unzip -p "$apk_file" lib/arm64-v8a/libmagiskboot.so > "$magiskboot_file"
     printf '%s  %s\n' "$expected_magiskboot_sha256" "$magiskboot_file" | sha256sum --check --status || {
       echo "::error::arm64 MagiskBoot checksum verification failed."

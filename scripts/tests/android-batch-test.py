@@ -11,10 +11,18 @@ import zipfile
 
 scripts = Path(__file__).resolve().parents[1]
 roots = ("SukiSU-Ultra-with-susfs-nomount-KPM", "BakaSU-with-susfs-nomount", "KernelSU-Next-with-susfs-nomount")
+root_inputs = ("SukiSU Ultra + SUSFS + NoMount + KPM (experimental)",
+               "BakaSU + SUSFS + NoMount (experimental)", "KernelSU-Next + SUSFS + NoMount (experimental)")
 
 
 def read_env(path):
     return dict(line.split("=", 1) for line in path.read_text().splitlines())
+
+
+def pack(package):
+    with zipfile.ZipFile(next(package.glob("*.zip")), "w") as archive:
+        archive.write(package / "build-info.json", "build-info.json")
+        archive.write(next(package.glob("Image-*")), "Image")
 
 
 def checksums(package):
@@ -27,9 +35,67 @@ with tempfile.TemporaryDirectory() as temporary:
     fixture = Path(temporary)
     packages = fixture / "packages"
     packages.mkdir()
+    output = fixture / "output"
+    bin_dir = fixture / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text('#!/bin/sh\ncat "$ARTIFACT_LIST"\n')
+    gh.chmod(0o755)
+    listing = fixture / "listing.json"
     env = dict(os.environ, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1", RUNNER_OS="Linux",
                SOC="sm8650", SOURCE_SLUG="crdroid", PROFILE_ID="sm8650-oneplus12-crdroid",
-               ROM_GKI_MODULE_COMPAT="0", ANDROID_BATCH_BUILD="1")
+               ROM_GKI_MODULE_COMPAT="0", ANDROID_BATCH_BUILD="1", GH_REPO="test/test",
+               GITHUB_OUTPUT=str(output), ARTIFACT_LIST=str(listing), KERNEL_COMMIT="1" * 40,
+               MODULES_COMMIT="2" * 40, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    git = bin_dir / "git"
+    git.write_text(f"""#!/bin/sh
+if [ "$1" = ls-remote ]; then
+  echo "$*" >> "$CALLS"
+  case "$*" in
+    *-modules.git*) echo {'2'*40} ;;
+    *) echo {'1'*40} ;;
+  esac
+else
+  exec {shutil.which('git')} "$@"
+fi
+""")
+    git.chmod(0o755)
+    calls = fixture / "calls"
+    env["GITHUB_SHA"] = "a" * 40
+    plan_env = dict(env, INPUT_BUILD_PROFILE="SM8650 | OnePlus 12 | crDroid",
+                    INPUT_CLANG_CHOICE="Recommended (auto-select based on branch)",
+                    INPUT_BUILD_MODE="Full build and publish release", CALLS=str(calls),
+                    MATRIX_KERNEL_BRANCHES=json.dumps(["16.0", "17.0"]),
+                    MATRIX_ROOT_SOLUTIONS=json.dumps(root_inputs))
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=plan_env, check=True)
+    plan = read_env(output)
+    assert len(calls.read_text().splitlines()) == 4
+    env["BUILD_PLAN"] = plan["matrix"]
+    jobs = json.loads(plan["matrix"])["include"]
+    for job in jobs:
+        lock = job["lock"]
+        assert (lock["KERNEL_COMMIT"], lock["MODULES_COMMIT"]) == ("1"*40, "2"*40)
+    expected = json.loads(plan["expected_packages"])
+    assert set(expected) == {f"{root}-A{android}" for root in roots for android in ("16", "17")}
+    assert len(json.loads(plan["matrix"])["include"]) == 6
+    env["EXPECTED_PACKAGE_VARIANTS"] = plan["expected_packages"]
+    # A manually pinned non-batch plan must never query either branch again.
+    output.unlink()
+    pinned = dict(plan_env, INPUT_BRANCH_MODE="manual", INPUT_KERNEL_BRANCH="16.0",
+                  MATRIX_KERNEL_BRANCHES='["selected"]', MATRIX_ROOT_SOLUTIONS='["No root changes"]',
+                  INPUT_OP12_A16_SOURCE_COMMITS="3"*40 + " " + "4"*40)
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=pinned, check=True)
+    single, = json.loads(read_env(output)["matrix"])["include"]
+    assert single["variant"] == "None" and single["lock"]["ANDROID_BATCH_BUILD"] == "0"
+    source_file = fixture / "sources.env"
+    source_file.write_text("".join(f"{k}={v}\n" for k, v in single["lock"].items()))
+    del pinned["INPUT_OP12_A16_SOURCE_COMMITS"]
+    pinned.update(RESOLVED_SOURCE_FILE=str(source_file), INPUT_ROOT_SOLUTION="No root changes",
+                  GITHUB_ENV=str(fixture / "resolved"), GITHUB_STEP_SUMMARY=str(fixture / "summary"))
+    subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, check=True)
+    resolved = read_env(fixture / "resolved")
+    assert resolved["KERNEL_COMMIT"] == "3"*40 and resolved["MODULES_COMMIT"] == "4"*40
+    assert len(calls.read_text().splitlines()) == 4
     names, diagnostics, caches = set(), set(), set()
     for root in roots:
         for android in ("16", "17"):
@@ -53,12 +119,17 @@ with tempfile.TemporaryDirectory() as temporary:
             # A16/A17 can have identical kernel commits and timestamps. The
             # Android label must still preserve both ZIPs, Images and manifests.
             stem = f"profile_{root}_111111111111_20261105_000000_A{android}"
-            info = {"supported_android_versions": android, "root_solution": root,
+            lock = next(j["lock"] for j in jobs if j["variant"] == f"{root}-A{android}")
+            info = {"profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
+                    "device_codenames": ["waffle"], "accepted_device_ids": ["waffle", "OP5929L1", "OP595DL1"],
+                    "branch": f"{android}.0", "modules_branch": f"{android}.0", "modules_commit": "2"*40,
+                    "builder_commit": env["GITHUB_SHA"], "clang": lock["CLANG_VERSION"],
+                    "rom_gki_module_compat": False, "supported_android_versions": android, "root_solution": root,
                     "kernel_commit": "1" * 40, "android_batch_build": True}
             (package / "build-info.json").write_text(json.dumps(info))
             (package / f"Image-{stem}").write_bytes(b"same kernel source commit")
-            with zipfile.ZipFile(package / f"{stem}.zip", "w") as archive:
-                archive.write(package / "build-info.json", "build-info.json")
+            (package / f"{stem}.zip").touch()
+            pack(package)
             (package / "release-notes.md").write_text(f"## Build profile\n\nAndroid target: {android}\n")
             checksums(package)
     assert len(names) == len(diagnostics) == len(caches) == 6
@@ -69,16 +140,55 @@ with tempfile.TemporaryDirectory() as temporary:
     env.update(ANDROID_BATCH_BUILD="0")
     subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, check=True)
     assert read_env(metadata)["ARTIFACT_NAME"] == f"kernel-package-123-1-{roots[-1]}"
+    first_key = read_env(metadata)["CCACHE_KEY"]
+    metadata.unlink()
+    env["GITHUB_RUN_ATTEMPT"] = "2"
+    subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, check=True)
+    assert read_env(metadata)["CCACHE_KEY"] == first_key
+    metadata.unlink()
+    env["MODULES_COMMIT"] = "3" * 40
+    subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, check=True)
+    assert read_env(metadata)["CCACHE_KEY"] != first_key
     metadata.unlink()
     env.update(ANDROID_BATCH_BUILD="1", SUPPORTED_ANDROID_VERSIONS="15")
     invalid = subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, capture_output=True)
     assert invalid.returncode != 0 and not metadata.exists()
+
+    original = next(package for package in packages.iterdir() if package.name.endswith("-A17"))
+    newer = packages / original.name.replace("123-1-", "123-2-", 1)
+    shutil.copytree(original, newer)
+    change = next(newer.glob("Image-*"))
+    change.write_bytes(b"Image rebuilt on attempt two")
+    pack(newer)
+    checksums(newer)
+    artifact_names = sorted(package.name for package in packages.iterdir())
+    artifact_records = [{"id": index, "name": name, "expired": False}
+                        for index, name in enumerate(artifact_names, start=1)]
+    artifact_records.append({"id": 99, "name": newer.name.replace("123-2-", "123-3-"), "expired": True})
+
+    def select(records, package_variants):
+        listing.write_text(json.dumps([{"artifacts": records[:3]}, {"artifacts": records[3:]}]))
+        output.unlink(missing_ok=True)
+        return subprocess.run(["bash", str(scripts / "select-release-artifacts.sh")],
+                              env=dict(env, EXPECTED_PACKAGE_VARIANTS=json.dumps(package_variants)),
+                              capture_output=True)
+
+    result = select(artifact_records, expected)
+    assert result.returncode == 0, result.stderr
+    selection = read_env(output)
+    assert selection["download_path"] == "release-packages"
+    assert len(selection["artifact_ids"].split(",")) == 6
+    env["RELEASE_ARTIFACTS"] = selection["artifacts"]
+    selected = json.loads(selection["artifacts"])
+    assert newer.name in [record["name"] for record in selected]
+    assert original.name not in [record["name"] for record in selected]
 
     assets = fixture / "assets"
     subprocess.run(["bash", str(scripts / "stage-release-assets.sh"), str(packages), str(assets)],
                    env=env, check=True, stdout=subprocess.DEVNULL)
     assert len(list(assets.glob("*.zip"))) == len(list(assets.glob("Image-*"))) == 6
     assert len(list(assets.glob("build-info-*.json"))) == len(list(assets.glob("SHA256SUMS-*"))) == 6
+    assert (assets / change.name).read_bytes() == b"Image rebuilt on attempt two"
     for name in names:
         variant = name.removeprefix("kernel-package-123-1-")
         info = json.loads((assets / f"build-info-{variant}.json").read_text())
@@ -89,19 +199,54 @@ with tempfile.TemporaryDirectory() as temporary:
 
     corrupt = fixture / "corrupt"
     shutil.copytree(packages, corrupt)
-    next(corrupt.glob("*/Image-*")).write_bytes(b"corrupted Image")
+    next((corrupt / newer.name).glob("Image-*")).write_bytes(b"corrupted Image")
     result = subprocess.run(["bash", str(scripts / "stage-release-assets.sh"), str(corrupt), str(fixture / "bad-assets")],
                             env=env, capture_output=True)
-    assert result.returncode != 0
+    assert result.returncode != 0 and b"SHA-256 verification failed" in result.stdout
+    assert not (fixture / "bad-assets").exists()
+
+    def reject():
+        checksums(newer)
+        test = subprocess.run(["bash", str(scripts / "stage-release-assets.sh"), str(packages),
+                               str(fixture / "rejected")], env=env, capture_output=True)
+        assert test.returncode and not (fixture / "rejected").exists(), test
+
+    manifest = newer / "build-info.json"
+    saved = manifest.read_bytes()
+    for key in ("modules_commit", "kernel_commit", "builder_commit", "profile_id", "root_solution",
+                "supported_android_versions", "accepted_device_ids"):
+        manifest.write_text(json.dumps({**json.loads(saved), key: "0" * 40}))
+        pack(newer)
+        reject()
+    manifest.write_text("{")
+    pack(newer)
+    reject()
+    manifest.write_bytes(saved)
+    pack(newer)
+    manifest.write_bytes(saved + b" ")
+    reject()
+    manifest.write_bytes(saved)
+    change.write_bytes(b"other")
+    reject()
+    next(newer.glob("*.zip")).write_bytes(b"bad ZIP")
+    reject()
+    pack(newer)
+    checksums(newer)
 
     collisions = fixture / "collisions"
-    for package in list(packages.iterdir())[:2]:
-        target = collisions / package.name
-        shutil.copytree(package, target)
+    for record in selected:
+        target = collisions / record["name"]
+        shutil.copytree(packages / record["name"], target)
         next(target.glob("*.zip")).rename(target / "duplicate.zip")
         checksums(target)
     result = subprocess.run(["bash", str(scripts / "stage-release-assets.sh"), str(collisions), str(fixture / "collision-assets")],
                             env=env, capture_output=True)
     assert result.returncode != 0 and b"name collision" in result.stdout
 
-print("PASS: A16/A17 metadata, six-variant release staging, integrity checks, and collision rejection")
+    result = select([record for record in artifact_records if "A16" not in record["name"]], expected)
+    assert result.returncode != 0 and b"Missing release package" in result.stderr
+    result = select(artifact_records, [selected[0]["variant"]])
+    assert result.returncode == 0, result.stderr
+    assert read_env(output)["download_path"] == f"release-packages/{selected[0]['name']}"
+
+print("PASS: build plan, stable cache keys, cross-attempt package selection, integrity and collision checks")
