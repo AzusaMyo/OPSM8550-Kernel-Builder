@@ -189,6 +189,8 @@ jobs:
           INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
           INPUT_BRANCH_MODE: manual
           INPUT_KERNEL_BRANCH: ${{ matrix.lock.KERNEL_BRANCH }}
+          PLANNED_ROOT_COMMIT: ${{ matrix.ksu_commit }}
+          PLANNED_NOMOUNT_COMMIT: ${{ matrix.nomount_commit }}
           SOURCE_LOCK: ${{ toJSON(matrix.lock) }}
           INPUT_ANDROID_BATCH_BUILD: ${{ matrix.kernel_branch != 'selected' && '1' || '0' }}
           INPUT_CLANG_CHOICE: ${{ inputs.clang_choice }}
@@ -247,9 +249,7 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
+          bash scripts/install-dependencies.sh \
             bc \
             bison \
             build-essential \
@@ -282,6 +282,8 @@ jobs:
 
       - name: Apply integrations and build
         id: compile
+        env:
+          CACHE_RESTORE_KIND: ${{ steps.ccache-restore.outputs.cache-hit == 'true' && 'exact' || steps.ccache-restore.outputs.cache-matched-key != '' && 'fallback' || 'cold' }}
         run: bash "${GITHUB_WORKSPACE}/scripts/compile-kernel.sh"
 
       - name: Cache verified packaging tools
@@ -345,8 +347,15 @@ jobs:
 
       - name: Check for cached objects
         id: cache-check
+        env:
+          RESTORED_KEY: ${{ steps.ccache-restore.outputs.cache-matched-key }}
         if: always() && !startsWith(steps.ccache-restore.outputs.cache-matched-key, env.CCACHE_WEEK) && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true'
         run: |
+          # A previous week may already hold this exact input snapshot.
+          if [[ "${RESTORED_KEY##*-sources-}" == "${CCACHE_KEY##*-sources-}" ]]; then
+            echo "Reusing the existing snapshot for unchanged inputs."
+            exit 0
+          fi
           if [[ -d .ccache && -n "$(find .ccache -type f -name '*R' -print -quit)" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi

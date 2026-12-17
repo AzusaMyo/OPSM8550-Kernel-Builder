@@ -7,6 +7,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/build-metadata.sh
 . "$SCRIPT_DIR/lib/build-metadata.sh"
 
+# shellcheck source=lib/git-helpers.sh
+. "$SCRIPT_DIR/lib/git-helpers.sh"
+# shellcheck source=lib/finasu-release.sh
+. "$SCRIPT_DIR/lib/finasu-release.sh"
+# shellcheck source=lib/root-source.sh
+. "$SCRIPT_DIR/lib/root-source.sh"
+
+declare -A revisions=()
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 branches="$(jq -er '.[]' <<< "${MATRIX_KERNEL_BRANCHES:?}")"
@@ -28,9 +36,23 @@ while IFS= read -r branch; do
   android="$(android_build_variant "$batch" "$(jq -r .SUPPORTED_ANDROID_VERSIONS <<< "$lock")")"
   while IFS= read -r root; do
     resolve_root_solution "$root"
-    jq -cn --arg branch "$branch" --arg root "$root" --argjson lock "$lock" \
+    root_source "$KSU_TYPE"
+    nomount_source "$KSU_TYPE"
+    if [[ -n "$NOMOUNT_REF" && -z "$NOMOUNT_COMMIT" ]]; then
+      if [[ ! -v revisions[nomount] ]]; then
+        revisions[nomount]="$(git_resolve_branch_commit "$NOMOUNT_REPO" "$NOMOUNT_REF")"
+      fi
+      NOMOUNT_COMMIT="${revisions[nomount]}"
+    fi
+    if [[ ! -v revisions[$KSU_TYPE] ]]; then
+      if [[ -n "$KSU_REPO" && -z "$KSU_COMMIT" ]]; then
+        KSU_COMMIT="$(git_resolve_branch_commit "$KSU_REPO" "$KSU_REF")"
+      fi
+      revisions[$KSU_TYPE]="$KSU_COMMIT"
+    fi
+    jq -cn --arg nomount "$NOMOUNT_COMMIT" --arg commit "${revisions[$KSU_TYPE]}" --arg branch "$branch" --arg root "$root" --argjson lock "$lock" \
       --arg variant "$KSU_TYPE${android:+-$android}" --arg type "$KSU_TYPE" \
-      '{kernel_branch:$branch,root_solution:$root,variant:$variant,ksu_type:$type,lock:$lock}' >> "$tmp/jobs"
+      '{kernel_branch:$branch,root_solution:$root,variant:$variant,ksu_type:$type,ksu_commit:$commit,nomount_commit:$nomount,lock:$lock}' >> "$tmp/jobs"
   done <<< "$roots"
 done <<< "$branches"
 matrix="$(jq -cse 'if length == 0 or length != (unique_by(.variant)|length)

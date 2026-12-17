@@ -63,9 +63,7 @@ jobs:
 
       - name: Install ShellCheck
         run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends shellcheck
+          bash scripts/install-dependencies.sh shellcheck
 
       - name: Run offline checks
         run: bash scripts/tests/offline.sh

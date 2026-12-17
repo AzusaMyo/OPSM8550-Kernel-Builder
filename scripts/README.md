@@ -6,10 +6,12 @@ Shell implementation used by the GitHub Actions workflows.
 
 | Script | Purpose |
 | --- | --- |
+| `install-dependencies.sh` | Installs missing packages using the Ubuntu runner’s distribution package sources. |
+| `check-root-updates.sh` | Reports upstream release changes and branch divergence without modifying pins. |
 | `check-upstreams.sh` | Resolves all supported profiles against live upstream refs for the scheduled health workflow. |
 | `check-upstream-integrations.sh` | Resolves one source pair and smoke-tests each integration in a fresh checkout using shared local Git objects. |
 | `resolve-profile.sh` | Resolves a valid device/source profile, branch, toolchain, add-ons, and every upstream input to exact commits. |
-| `plan-build.sh` | Resolves one kernel/modules lock per branch and maps it to every planned variant. |
+| `plan-build.sh` | Locks kernel/modules per branch and shares root and NoMount revisions across branches. |
 | `set-build-metadata.sh` | Assigns package/diagnostics artifact names and branch-specific cache keys; Android batches add A16/A17 labels. |
 | `clone-sources.sh` | Fetches exact kernel and modules commits in parallel and prepares the official OnePlus layout when required. |
 | `download-clang.sh` | Downloads and validates an AOSP Clang directory from an exact pinned Gitiles commit, retrying incomplete archives before installing from staging. |
@@ -25,6 +27,7 @@ Shell implementation used by the GitHub Actions workflows.
 
 ## Shared libraries
 
+- `lib/root-source.sh` maps root and NoMount presets to repositories, refs and fixed revisions.
 - `lib/profile-data.sh` contains pure profile, root, Clang, KPM, SUSFS, and Android
   version mappings, including source-specific repository and modules-branch
   overrides. It performs no network access and is covered by offline tests.
@@ -113,7 +116,7 @@ driver/manager config, and exclusion of the existing SUSFS patch pipeline.
 Its upstream-health entries compile the driver on 5.10, 5.15, and 6.1 profiles.
 `tests/finasu-manager-test.sh` runs the real pinned FinaSU Kbuild and certificate
 matcher against its public release certificate (unchanged from v1.2.1 to
-v2.0.0). It reproduces rejection
+v2.0.6). It reproduces rejection
 with the upstream default key, verifies our release-slot arguments authorize
 FinaSU while other preset managers stay untrusted, and rejects an Image missing
 the release certificate hash. Each FinaSU build also runs this matcher test

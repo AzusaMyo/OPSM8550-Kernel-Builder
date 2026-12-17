@@ -29,6 +29,41 @@ with tempfile.TemporaryDirectory() as temp:
         return log.read_text()
 
     mock("sudo", 'echo "$*" >> "$TRACE"')
+    # Simulate a hosted runner without modifying system package sources.
+    mock("dpkg-query", 'if [ "$3" = installed-tool ]; then echo installed; else exit 1; fi')
+    mock("shellcheck", ":")
+    sources = root / "ubuntu.sources"
+    sources.write_text("fixture")
+    installer = root / "install-dependencies.sh"
+    installer.write_text((scripts / installer.name).read_text().replace("/etc/apt/sources.list.d/ubuntu.sources", str(sources)))
+    assert not run(installer, "shellcheck")
+    assert not run(installer, "installed-tool")
+    update, install_command = run(installer, "ccache").splitlines()
+    for command in (update, install_command):
+        assert f"sourcelist={sources}" in command and "sourceparts=-" in command and "Acquire::Retries=3" in command
+    assert update.endswith("update -qq") and install_command.endswith("--no-install-recommends ccache")
+
+    def cache_summary(counters):
+        return subprocess.check_output(["bash", "-c", '. "$1"; summarize_ccache', "test",
+                                        scripts / "lib/build-metadata.sh"], input=counters, text=True)
+
+    summary = cache_summary("direct_cache_hit 3\npreprocessed_cache_hit 1\ncache_miss 1\ncache_size_kibibyte 1536\n")
+    assert "80.0% (4/5" in summary and "1.5 MiB" in summary
+    assert "hit rate" not in cache_summary("cache_miss 0")
+
+    mock("gh", r"""
+case "$2" in
+  */FinaSU/releases/latest) echo v99.0.0 ;;
+  */releases/latest) exit 1 ;;
+  */BakaSU/compare/*) echo "ahead 2 0" ;;
+  */compare/*) echo "diverged 21 14" ;;
+  */commits/*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;;
+  *) exit 1 ;;
+esac""")
+    advisory = subprocess.check_output(["bash", scripts / "check-root-updates.sh"], env=env, text=True)
+    assert "review release" in advisory and "lookup failed" in advisory
+    assert "update available (+2)" in advisory and "diverged (+21 / -14)" in advisory
+
     mock("df", 'echo avail; echo "$((DISK * 1073741824))"')
     mock("free", 'echo "Mem: $((RAM * 1073741824))"; echo "Swap: $((SWAP * 1073741824))"')
     mock("swapon", 'echo "${ACTIVE:-}"')

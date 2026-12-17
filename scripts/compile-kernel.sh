@@ -47,6 +47,9 @@ CONFIG_SECONDS=0
 COMPILE_SECONDS=0
 BUILD_PHASE="setup"
 
+# shellcheck source=lib/build-metadata.sh
+. "$SCRIPT_DIR/lib/build-metadata.sh"
+
 publish_performance_summary() {
   local status="$?"
   local finished_at
@@ -75,6 +78,10 @@ publish_performance_summary() {
       } END {if(n) printf "- Sampled peak RAM %.1f GiB, peak swap %.1f GiB, minimum free disk %.1f GiB\n",ram/1024,swap/1024,disk/1024}' build-resources.log
     fi
     if command -v ccache >/dev/null 2>&1; then
+      if [[ -n "${CACHE_RESTORE_KIND:-}" && "$BUILD_MODE" != 'Patch/config validation only' ]]; then
+        echo "- ccache restore: $CACHE_RESTORE_KIND"
+      fi
+      ccache --print-stats | summarize_ccache || true
       echo
       echo '```text'
       ccache --show-stats || true
@@ -105,7 +112,7 @@ export CCACHE_NOHASHDIR=true
 export CCACHE_COMPILERCHECK=content
 export CCACHE_COMPRESS=true
 export CCACHE_COMPRESSLEVEL=6
-export CCACHE_MAXSIZE=3G
+export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-2G}"
 mkdir -p "${CCACHE_DIR}"
 
 cd "${SOC}"

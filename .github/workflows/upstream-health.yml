@@ -44,6 +44,12 @@ jobs:
           UPSTREAM_SNAPSHOT: ${{ runner.temp }}/upstream.json
         run: bash scripts/check-upstreams.sh
 
+      - name: Compare pinned root dependencies
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-root-updates.sh >> "$GITHUB_STEP_SUMMARY"
+
       - name: Save upstream snapshot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -141,9 +147,7 @@ jobs:
 
       - name: Install validation dependencies
         run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
+          bash scripts/install-dependencies.sh \
             bc \
             bison \
             build-essential \

@@ -54,7 +54,8 @@ def verify():
                         rom_gki_module_compat=lock["ROM_GKI_MODULE_COMPAT"] == "1",
                         branch=lock["KERNEL_BRANCH"], modules_branch=lock["MODULES_BRANCH"],
                         kernel_commit=pair[0], modules_commit=pair[1], clang=lock["CLANG_VERSION"],
-                        root_solution=job["ksu_type"], builder_commit=os.environ["GITHUB_SHA"])
+                        root_solution=job["ksu_type"], kernelsu_commit=job["ksu_commit"],
+                        nomount_commit=job["nomount_commit"], builder_commit=os.environ["GITHUB_SHA"])
         for key, value in expected.items():
             if type(info.get(key)) is not type(value) or info[key] != value:
                 raise ValueError(f"{record['variant']} differs from plan for {key}")

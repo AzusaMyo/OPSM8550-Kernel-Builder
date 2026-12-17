@@ -193,11 +193,11 @@ Available workflow presets:
 | `BakaSU + SUSFS + ZeroMount (experimental)` | BakaSU with SUSFS and ZeroMount | Experimental |
 | `BakaSU + SUSFS + NoMount (experimental)` | BakaSU with SUSFS and NoMount | Experimental |
 
-FinaSU is pinned to [`LyraVoid/FinaSU v2.0.0`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.0.0),
-commit `ca5a41019459f185e9308ef7674ff5940cd2bb61`. Select `FinaSU (experimental)`
+FinaSU is pinned to [`LyraVoid/FinaSU v2.0.6`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.0.6),
+commit `2021267c6a532ebe46354cfeb6211baf15919d13`. Select `FinaSU (experimental)`
 in the root dropdown and install the matching official
-[`FinaSU_v2.0.0_33378-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.0.0/FinaSU_v2.0.0_33378-release.apk).
-Its SHA-256 is `80d2ddeeef5a367c262522878f540bd98b20c4a5fc9e2d5f58bcb9571b8518fa`.
+[`FinaSU_v2.0.6_33434-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.0.6/FinaSU_v2.0.6_33434-release.apk).
+Its SHA-256 is `7bdb0440d9b8cb01b915adc225c6eee0cf3f6d14545f090ac804bd2b4a2c8dad`.
 Install the matching Manager APK to update ksud to NoMount API v23.
 The source/APK pair is maintained in `scripts/lib/finasu-release.sh`.
 
@@ -209,7 +209,7 @@ builds and packaging also check its bytes in the final Image. A guarded patch
 moves netisolate's 2064-byte empty cleanup policy from the kernel stack to
 read-only storage, preserving the cleanup order.
 
-The verified v2.0.0 manager certificate (`2d89b50a…5d448458`, 716 bytes,
+The verified v2.0.6 manager certificate (`2d89b50a…5d448458`, 716 bytes,
 unchanged since v1.2.1) is supplied in the release signature slot. Both
 post-build verification and packaging check that the final Image contains this
 certificate hash; `build-info.json` records the manager release, APK URL/digest,
@@ -221,7 +221,7 @@ The base and NoMount-only presets use Tracepoint. SUSFS presets use FinaSU's
 Built-In-only **SUSFS Inline** backend and apply the kernel-side SUSFS v2.4.0
 patch. FinaSU supplies the driver interface. Each pinned snapshot matches
 FinaSU's Kconfig and command dispatcher. These snapshots precede the
-`sus_path_uid_filter` command, which FinaSU v2.0.0 does not implement.
+`sus_path_uid_filter` command, which FinaSU v2.0.6 does not implement.
 
 | SUSFS target | Pinned commit |
 | --- | --- |
@@ -230,7 +230,7 @@ FinaSU's Kconfig and command dispatcher. These snapshots precede the
 | `gki-android14-5.15` | `10751e3c83f6e63f886cd2af937fd0a34463824b` |
 | `gki-android14-6.1` | `69b8e734920b8f9ed885ab8d112969719698e242` |
 
-The NoMount presets build FinaSU v2.0.0's vendored NoMount v2.3.1 driver
+The NoMount presets build FinaSU v2.0.6's vendored NoMount v2.3.1 driver
 (API **23**) into the kernel with `CONFIG_NOMOUNT=y` and `CONFIG_KEYS=y`.
 The four source files are checked against their recorded SHA-256 values. This
 keeps the kernel's rule format aligned with the paired Manager/ksud; it does
@@ -269,7 +269,7 @@ payload built from KernelPatch source revision `1c5b6089`. The released
 records the payload source and SHA-256, and validates the patched Image
 before packaging.
 
-BakaSU with SUSFS uses main revision `dca70aef` and its native manager UAPI 6.
+BakaSU with SUSFS uses main revision `963810b7` and its native manager UAPI 6.
 BakaSU, KernelSU-Next, and Nova native SUSFS presets without ZeroMount use the
 December 8 SUSFS v2.4.0 snapshots. FinaSU uses its own reviewed v2.4.0
 snapshots to match its command dispatcher.
@@ -355,8 +355,8 @@ The workflow also:
 - clones kernel and modules repositories in parallel at exact commits
 - caches the pinned AOSP Clang toolchain and checks the cached packaging APK
   against its pinned SHA-256 before reuse
-- restores a profile/branch/compiler-specific 3 GB compressed ccache
-- reports config, compile, total time, and ccache statistics in the job summary
+- restores a profile/branch/compiler-specific compressed ccache with a 2 GB default limit
+- reports config, compile and total time, cache restore type, hit rate and size in the job summary
 - reclaims hosted runner SDKs only when the generated config and available
   space call for it. The runner reserves 12 GiB for objects and aims for
   48 GiB of RAM plus swap with Full LTO, or 24 GiB otherwise. Existing swap
@@ -368,7 +368,8 @@ The workflow also:
 GitHub cache entries are an optimization only. A build remains able to download
 or regenerate every cached input.
 The first successful compile with cached objects in a UTC week saves a
-snapshot keyed by the week, source commits and build inputs. Later builds
+snapshot keyed by the week, source commits and build inputs unless the restored
+snapshot already matches those inputs. Later builds
 reuse a matching weekly snapshot for the same profile, branch, compiler,
 root and compatibility settings. If no weekly snapshot exists, an older
 snapshot can warm the cache. Concurrent cold builds can still race to save.
@@ -411,7 +412,9 @@ along with `kpm-source-proof.txt` and `kpm-proof.txt` when KPM is selected (and
 equivalent SUSFS/NoMount proofs for those presets). The release job downloads
 the newest package for every planned variant. The plan resolves each branch’s
 kernel and modules commits once, including any requested manual pins. All
-root variants on that branch use that pair. When retrying failed jobs,
+root variants on that branch use that pair. The plan also locks each root
+revision and the shared NoMount revision across Android versions. FinaSU
+uses its own vendored NoMount revision. When retrying failed jobs,
 earlier packages must still match the plan and builder commit.
 
 Before publication, staging checks the SHA-256 list, reads every ZIP entry
@@ -465,7 +468,12 @@ Pushes and pull requests run:
 
 `Check upstream health` runs every Monday and can also be started manually. It
 resolves exact commits for all fourteen profiles and runs its integration smoke
-tests grouped by profile. Each group installs dependencies and fetches its
+tests grouped by profile. A separate advisory table compares FinaSU and SukiSU
+releases and the regular SUSFS pins for BakaSU, KernelSU-Next and SukiSU
+against upstream. Diverged branches require manual review. Lookup failures
+appear in the table and do not change the integration test result.
+
+Each group installs dependencies and fetches its
 kernel and modules commits once. Every integration gets a fresh checkout
 backed by those shared Git objects. KernelSU-Next + SUSFS + NoMount, SukiSU Ultra + SUSFS +
 NoMount + KPM

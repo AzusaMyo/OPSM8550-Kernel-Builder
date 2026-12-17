@@ -160,75 +160,19 @@ if [[ -z "$SUPPORTED_ANDROID_VERSIONS" ]]; then
   echo "::warning::Android version could not be inferred from '$KERNEL_BRANCH'; package version checking will be disabled."
 fi
 
-KSU_REPO=""
-KSU_REF=""
-KSU_COMMIT=""
-case "$KSU_TYPE" in
-  None) ;;
-  Official-KernelSU)
-    KSU_REPO="https://github.com/tiann/KernelSU.git"
-    KSU_REF="main"
-    ;;
-  KernelSU-Next)
-    KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
-    KSU_REF="dev"
-    ;;
-  KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)
-    KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"
-    KSU_REF="dev-susfs"
-    KSU_COMMIT="980cce072b9f62406de0779b30b9632e8e0fcd25"
-    if [[ "$KSU_TYPE" == *zeromount ]]; then
-      KSU_COMMIT="83349468baf83112f7ed327d6f41ed443f443058"
-    fi
-    ;;
-  KowSU)
-    KSU_REPO="https://github.com/KOWX712/KernelSU.git"
-    KSU_REF="master"
-    ;;
-  FinaSU|FinaSU-with-susfs|FinaSU-with-nomount|FinaSU-with-susfs-nomount)
-    KSU_REPO="https://github.com/LyraVoid/FinaSU.git"
-    KSU_REF="$FINASU_RELEASE"
-    KSU_COMMIT="$FINASU_COMMIT"
-    ;;
-  SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)
-    KSU_REPO="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
-    case "$KSU_TYPE" in
-      *zeromount*)
-        # ZeroMount still targets the v2.3.0 VFS patch layout.
-        KSU_REF="7fbbb1f12e2410b69c8ebf958be84f165b8d0c93"
-        KSU_COMMIT="$KSU_REF"
-        ;;
-      *susfs*)
-        KSU_REF="builtin-new"
-        KSU_COMMIT="5a3ec4145059ed2c4f22c70a16a28a616e104c33"
-        ;;
-      *)
-        KSU_REF="v3.0.0"
-        KSU_COMMIT="c60f21b9e00e35e898f8d21e0612465b76b9beec"
-        ;;
-    esac
-    ;;
-  BakaSU*)
-    KSU_REPO="https://github.com/Baka-SU/BakaSU.git"
-    KSU_REF="main"
-    if [[ "$KSU_TYPE" == *susfs* ]]; then
-      if [[ "$KSU_TYPE" == *zeromount* ]]; then
-        KSU_REF="fa8311f632a215b5381ec644627c6198d1e8a13e"
-        KSU_COMMIT="$KSU_REF"
-      else
-        KSU_COMMIT="dca70aefe5dc9e3abc09f2998ac643ffc83fd60f"
-      fi
-    fi
-    ;;
-esac
-
-if [[ -n "$KSU_REPO" && -z "$KSU_COMMIT" ]]; then
-  KSU_COMMIT="$(git_ls_remote_retry --exit-code "$KSU_REPO" "refs/heads/${KSU_REF}" \
-    | awk 'NR == 1 {print $1}')"
-  if [[ ! "$KSU_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "::error::Could not resolve $KSU_REPO branch '$KSU_REF' to a commit."
+# shellcheck source=lib/root-source.sh
+. "$SCRIPT_DIR/lib/root-source.sh"
+root_source "$KSU_TYPE"
+if [[ -n "${PLANNED_ROOT_COMMIT+x}" ]]; then
+  if [[ -z "$KSU_REPO" && -n "$PLANNED_ROOT_COMMIT" ]] ||
+     [[ -n "$KSU_REPO" && ! "$PLANNED_ROOT_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+     [[ -n "$KSU_COMMIT" && "$PLANNED_ROOT_COMMIT" != "$KSU_COMMIT" ]]; then
+    echo "::error::Invalid planned root revision for $KSU_TYPE"
     exit 1
   fi
+  KSU_COMMIT="$PLANNED_ROOT_COMMIT"
+elif [[ -n "$KSU_REPO" && -z "$KSU_COMMIT" ]]; then
+  KSU_COMMIT="$(git_resolve_branch_commit "$KSU_REPO" "$KSU_REF")"
 fi
 
 SUSFS_REPO="https://gitlab.com/simonpunk/susfs4ksu.git"
@@ -281,24 +225,17 @@ if [[ "$KSU_TYPE" == *zeromount* ]]; then
   esac
 fi
 
-NOMOUNT_REPO="https://github.com/maxsteeel/nomount.git"
-NOMOUNT_REF=""
-NOMOUNT_COMMIT=""
-if [[ "$KSU_TYPE" == *nomount* ]]; then
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
-    # Match the Manager/ksud wire ABI with FinaSU's vendored driver.
-    NOMOUNT_REPO="$KSU_REPO"
-    NOMOUNT_REF="$FINASU_RELEASE:userspace/nomount"
-    NOMOUNT_COMMIT="$FINASU_COMMIT"
-  else
-    NOMOUNT_REF="master"
-    NOMOUNT_COMMIT="$(git_ls_remote_retry --exit-code "$NOMOUNT_REPO" "refs/heads/${NOMOUNT_REF}" \
-      | awk 'NR == 1 {print $1}')"
-  fi
-  if [[ ! "$NOMOUNT_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "::error::Could not resolve NoMount branch '$NOMOUNT_REF' to a commit."
+nomount_source "$KSU_TYPE"
+if [[ -n "${PLANNED_NOMOUNT_COMMIT+x}" ]]; then
+  if [[ -z "$NOMOUNT_REF" && -n "$PLANNED_NOMOUNT_COMMIT" ]] ||
+     [[ -n "$NOMOUNT_REF" && ! "$PLANNED_NOMOUNT_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+     [[ -n "$NOMOUNT_COMMIT" && "$PLANNED_NOMOUNT_COMMIT" != "$NOMOUNT_COMMIT" ]]; then
+    echo "::error::Invalid planned NoMount revision for $KSU_TYPE"
     exit 1
   fi
+  NOMOUNT_COMMIT="$PLANNED_NOMOUNT_COMMIT"
+elif [[ -n "$NOMOUNT_REF" && -z "$NOMOUNT_COMMIT" ]]; then
+  NOMOUNT_COMMIT="$(git_resolve_branch_commit "$NOMOUNT_REPO" "$NOMOUNT_REF")"
 fi
 
 # Kernel-SU/AnyKernel3 disappeared on 2026-09-15 and made every matrix entry

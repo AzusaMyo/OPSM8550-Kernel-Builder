@@ -278,11 +278,11 @@ grep -Fq '"SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSF
   || fail "workflow batch matrix does not contain the three ZeroMount variants"
 grep -Fq 'ARTIFACT_NAME="kernel-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${KSU_TYPE}${ANDROID_VARIANT:+-${ANDROID_VARIANT}}"' "$SCRIPT_DIR/../set-build-metadata.sh" \
   || fail "workflow package artifact names must be unique across the batch matrix"
-grep -Fq 'KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"' "$RESOLVER_SCRIPT" \
+grep -Fq 'KSU_REPO="https://github.com/pershoot/KernelSU-Next.git"' "${SCRIPT_DIR}/../lib/root-source.sh" \
   || fail "KernelSU-Next SUSFS must resolve the compatible dev-susfs fork"
-grep -Fq 'KSU_REF="dev-susfs"' "$RESOLVER_SCRIPT" \
+grep -Fq 'KSU_REF="dev-susfs"' "${SCRIPT_DIR}/../lib/root-source.sh" \
   || fail "KernelSU-Next SUSFS must resolve the dev-susfs branch"
-grep -Fq 'KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)' "$RESOLVER_SCRIPT" \
+grep -Fq 'KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|KernelSU-Next-with-susfs-zeromount)' "${SCRIPT_DIR}/../lib/root-source.sh" \
   || fail "resolver does not route the KernelSU-Next NoMount preset to the SUSFS-compatible fork"
 grep -Fq '"KernelSU-Next-with-susfs"|"KernelSU-Next-with-susfs-nomount"|"KernelSU-Next-with-susfs-zeromount")' "$KSU_SETUP_SCRIPT" \
   || fail "KernelSU setup does not install the SUSFS-compatible fork for the NoMount preset"
@@ -302,7 +302,7 @@ grep -Fq 'BakaSU + SUSFS + ZeroMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW"
   || fail "upstream health is missing BakaSU ZeroMount"
 grep -Fq 'SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing SukiSU ZeroMount"
-grep -Fq 'SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)' "$RESOLVER_SCRIPT" \
+grep -Fq 'SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM)' "${SCRIPT_DIR}/../lib/root-source.sh" \
   || fail "resolver does not route all SukiSU presets to SukiSU Ultra"
 grep -Fq 'SUSFS_COMMIT="$(su_session_compatible_susfs_commit "$SUSFS_REF")"' "$RESOLVER_SCRIPT" \
   || fail "resolver does not use the su-session-compatible SUSFS commit map"
@@ -786,7 +786,7 @@ for suki_preset in \
   esac
   case "$suki_preset" in
     ReSukiSU*ZeroMount*) expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e ;;
-    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=dca70aefe5dc9e3abc09f2998ac643ffc83fd60f ;;
+    ReSukiSU*SUSFS*|ReSukiSU*susfs*) expected_commit=963810b7a14406599ced98b8d64107921b01a951 ;;
     ReSukiSU) expected_commit=1111111111111111111111111111111111111111 ;;
     *ZeroMount*) expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93 ;;
     *SUSFS*) expected_commit=5a3ec4145059ed2c4f22c70a16a28a616e104c33 ;;
@@ -846,7 +846,7 @@ done
             expected_susfs="$(su_session_compatible_susfs_commit "$susfs_ref")"
           else
             expected_version=2.4.0
-            expected_commit=dca70aefe5dc9e3abc09f2998ac643ffc83fd60f
+            expected_commit=963810b7a14406599ced98b8d64107921b01a951
             expected_susfs="$(susfs_v24_commit "$susfs_ref")"
           fi
           grep -Fxq "SUSFS_MIN_VERSION=$expected_version" "$BAKASU_RESOLVER_FIXTURE/env"
@@ -862,7 +862,7 @@ done
         else
           grep -Fxq 'KSU_COMMIT=1111111111111111111111111111111111111111' "$BAKASU_RESOLVER_FIXTURE/env" \
             || fail "resolver did not resolve the BakaSU commit"
-          grep -Fxq 'ls-remote --exit-code https://github.com/Baka-SU/BakaSU.git refs/heads/main' \
+          grep -Fxq 'ls-remote --exit-code --heads https://github.com/Baka-SU/BakaSU.git refs/heads/main' \
             "$BAKASU_RESOLVER_FIXTURE/git.log" \
             || fail "resolver did not look up the BakaSU main branch"
         fi

@@ -69,10 +69,11 @@ fi
                     MATRIX_ROOT_SOLUTIONS=json.dumps(root_inputs))
     subprocess.run(["bash", str(scripts / "plan-build.sh")], env=plan_env, check=True)
     plan = read_env(output)
-    assert len(calls.read_text().splitlines()) == 4
+    assert len(calls.read_text().splitlines()) == 5
     env["BUILD_PLAN"] = plan["matrix"]
     jobs = json.loads(plan["matrix"])["include"]
     for job in jobs:
+        assert job["nomount_commit"] == "1"*40 and len(job["ksu_commit"]) == 40
         lock = job["lock"]
         assert (lock["KERNEL_COMMIT"], lock["MODULES_COMMIT"]) == ("1"*40, "2"*40)
     expected = json.loads(plan["expected_packages"])
@@ -95,7 +96,19 @@ fi
     subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, check=True)
     resolved = read_env(fixture / "resolved")
     assert resolved["KERNEL_COMMIT"] == "3"*40 and resolved["MODULES_COMMIT"] == "4"*40
-    assert len(calls.read_text().splitlines()) == 4
+    assert len(calls.read_text().splitlines()) == 5
+    output.unlink()
+    dynamic = dict(plan_env, MATRIX_ROOT_SOLUTIONS=json.dumps(["Official KernelSU", "KowSU", "KernelSU-Next", "BakaSU"]))
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=dynamic, check=True)
+    floating = json.loads(read_env(output)["matrix"])["include"]
+    assert len(floating) == 8 and all(j["ksu_commit"] == "1"*40 for j in floating)
+    assert len(calls.read_text().splitlines()) == 13  # 4 branch lookups + 4 root lookups
+    pinned.update(INPUT_ROOT_SOLUTION="Official KernelSU", PLANNED_ROOT_COMMIT="b"*40, PLANNED_NOMOUNT_COMMIT="")
+    subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, check=True)
+    assert read_env(fixture / "resolved")["KSU_COMMIT"] == "b"*40
+    pinned["PLANNED_ROOT_COMMIT"] = ""
+    assert subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, capture_output=True).returncode
+    assert len(calls.read_text().splitlines()) == 13
     names, diagnostics, caches = set(), set(), set()
     for root in roots:
         for android in ("16", "17"):
@@ -123,6 +136,8 @@ fi
             info = {"profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
                     "device_codenames": ["waffle"], "accepted_device_ids": ["waffle", "OP5929L1", "OP595DL1"],
                     "branch": f"{android}.0", "modules_branch": f"{android}.0", "modules_commit": "2"*40,
+                    "nomount_commit": "1"*40,
+                    "kernelsu_commit": next(j["ksu_commit"] for j in jobs if j["ksu_type"] == root),
                     "builder_commit": env["GITHUB_SHA"], "clang": lock["CLANG_VERSION"],
                     "rom_gki_module_compat": False, "supported_android_versions": android, "root_solution": root,
                     "kernel_commit": "1" * 40, "android_batch_build": True}
@@ -213,7 +228,7 @@ fi
 
     manifest = newer / "build-info.json"
     saved = manifest.read_bytes()
-    for key in ("modules_commit", "kernel_commit", "builder_commit", "profile_id", "root_solution",
+    for key in ("kernelsu_commit", "nomount_commit", "modules_commit", "kernel_commit", "builder_commit", "profile_id", "root_solution",
                 "supported_android_versions", "accepted_device_ids"):
         manifest.write_text(json.dumps({**json.loads(saved), key: "0" * 40}))
         pack(newer)
