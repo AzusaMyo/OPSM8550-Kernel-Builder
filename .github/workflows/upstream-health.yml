@@ -135,6 +135,9 @@ jobs:
           - profile: SM8550 | OnePlus 12R | Lunaris-AOSP
             integrations: |
               No root changes
+          - profile: SM8550 | OnePlus 12R | development
+            integrations: |
+              No root changes
           - profile: SM8650 | OnePlus 12 | crDroid
             integrations: |
               No root changes

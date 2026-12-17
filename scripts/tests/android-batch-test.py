@@ -109,7 +109,7 @@ fi
     pinned["PLANNED_ROOT_COMMIT"] = ""
     assert subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, capture_output=True).returncode
     assert len(calls.read_text().splitlines()) == 13
-    names, diagnostics, caches = set(), set(), set()
+    names, diagnostics, caches, shared_caches = set(), set(), set(), set()
     for root in roots:
         for android in ("16", "17"):
             metadata = fixture / "env"
@@ -127,6 +127,7 @@ fi
             names.add(name)
             diagnostics.add(values["DIAGNOSTICS_NAME"])
             caches.add(values["CCACHE_KEY_PREFIX"])
+            shared_caches.add(values["CCACHE_SHARED_PREFIX"])
             package = packages / name
             package.mkdir()
             # A16/A17 can have identical kernel commits and timestamps. The
@@ -148,6 +149,7 @@ fi
             (package / "release-notes.md").write_text(f"## Build profile\n\nAndroid target: {android}\n")
             checksums(package)
     assert len(names) == len(diagnostics) == len(caches) == 6
+    assert len(shared_caches) == 2
 
     # Non-batch callers keep their previous artifact names. Invalid batch
     # versions fail before exporting metadata to another workflow step.

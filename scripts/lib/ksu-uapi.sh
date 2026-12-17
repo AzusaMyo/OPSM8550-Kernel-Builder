@@ -1,45 +1,61 @@
 #!/usr/bin/env bash
 # Backport manager-facing interfaces without replacing the tested SUSFS hooks.
 
+_KSU_UAPI_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=pins.sh
+. "${_KSU_UAPI_LIB_DIR}/pins.sh"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_KSU_UAPI_LIB_DIR}/profile-data.sh"
+fi
+
 apply_ksu_uapi_backports() {
   local patch_name expected_commit expected_uapi patch_file
   local repo_dir="${KSU_REPO_DIR:-}"
   local uapi_header dispatch_file
 
-  case "$KSU_TYPE" in
-    BakaSU-with-susfs-zeromount)
-      patch_name=bakasu-susfs-uapi5.patch
-      expected_commit=fa8311f632a215b5381ec644627c6198d1e8a13e
-      expected_uapi=5
-      ;;
-    SukiSU-Ultra-with-susfs-zeromount-KPM)
-      patch_name=sukisu-susfs-uapi6.patch
-      expected_commit=7fbbb1f12e2410b69c8ebf958be84f165b8d0c93
-      expected_uapi=6
-      ;;
-    BakaSU-with-susfs|BakaSU-with-susfs-nomount|KernelSU-Next-with-susfs|KernelSU-Next-with-susfs-nomount|SukiSU-Ultra-with-KPM|SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM)
-      uapi_header="$repo_dir/uapi/supercall.h"
-      [[ -f "$uapi_header" ]] || uapi_header="$repo_dir/kernel/include/uapi/supercall.h"
-      if ! grep -Eq '^#define KERNEL_SU_UAPI_VERSION 6$|KERNEL_SU_UAPI_VERSION = 6;' "$uapi_header"; then
-        echo "::error::$KSU_TYPE does not expose the expected native manager UAPI 6."
-        return 1
-      fi
-      KSU_UAPI_VERSION=6
-      KSU_UAPI_PATCH_SHA256=""
-      export KSU_UAPI_VERSION KSU_UAPI_PATCH_SHA256
-      if [[ -n "${GITHUB_ENV:-}" ]]; then
-        printf 'KSU_UAPI_VERSION=%s\nKSU_UAPI_PATCH_SHA256=\n' "$KSU_UAPI_VERSION" >> "$GITHUB_ENV"
-      fi
-      return 0
-      ;;
-    *) return 0 ;;
-  esac
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+
+  if [[ "$ENABLE_ZEROMOUNT" == 1 && "$ENABLE_SUSFS" == 1 ]]; then
+    case "$ROOT_FLAVOR" in
+      bakasu)
+        patch_name=bakasu-susfs-uapi5.patch
+        expected_commit="${ROOT_PIN_COMMIT[bakasu_zeromount]}"
+        expected_uapi=5
+        ;;
+      sukisu)
+        patch_name=sukisu-susfs-uapi6.patch
+        expected_commit="${ROOT_PIN_COMMIT[sukisu_zeromount]}"
+        expected_uapi=6
+        ;;
+      *)
+        return 0
+        ;;
+    esac
+  elif [[ "$ROOT_FLAVOR" == bakasu || "$ROOT_FLAVOR" == ksun || "$ROOT_FLAVOR" == sukisu ]] && \
+       [[ "$ENABLE_SUSFS" == 1 || "$ENABLE_KPM" == 1 ]]; then
+    uapi_header="$repo_dir/uapi/supercall.h"
+    [[ -f "$uapi_header" ]] || uapi_header="$repo_dir/kernel/include/uapi/supercall.h"
+    if ! grep -Eq '^#define KERNEL_SU_UAPI_VERSION 6$|KERNEL_SU_UAPI_VERSION = 6;' "$uapi_header"; then
+      echo "::error::$KSU_TYPE does not expose the expected native manager UAPI 6."
+      return 1
+    fi
+    KSU_UAPI_VERSION=6
+    KSU_UAPI_PATCH_SHA256=""
+    export KSU_UAPI_VERSION KSU_UAPI_PATCH_SHA256
+    if [[ -n "${GITHUB_ENV:-}" ]]; then
+      printf 'KSU_UAPI_VERSION=%s\nKSU_UAPI_PATCH_SHA256=\n' "$KSU_UAPI_VERSION" >> "$GITHUB_ENV"
+    fi
+    return 0
+  else
+    return 0
+  fi
 
   if [[ -z "$repo_dir" || "$(git -C "$repo_dir" rev-parse HEAD)" != "$expected_commit" ]]; then
     echo "::error::UAPI backport requires the tested $KSU_TYPE driver at $expected_commit."
     return 1
   fi
-  patch_file="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../patches/$patch_name"
+  patch_file="${_KSU_UAPI_LIB_DIR}/../patches/$patch_name"
   if git -C "$repo_dir" apply --reverse --check "$patch_file" 2>/dev/null; then
     echo "[+] $patch_name is already applied."
   else

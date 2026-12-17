@@ -1,0 +1,155 @@
+{
+  "anykernel": {
+    "repo": "https://github.com/osm0sis/AnyKernel3.git",
+    "commit": "41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
+  },
+  "magisk": {
+    "version": "31.1",
+    "apk_url": "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk",
+    "apk_sha256": "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7",
+    "magiskboot_arm64_sha256": "97e9ec75731103d31c9e1effca7a50c6444309ce8f78c2ec27e9fe721da4bb54",
+    "busybox_arm64_sha256": "4d60ab3f5a59ebb2ca863f2f514e6924401b581e9b64f602665c008177626651"
+  },
+  "kpm": {
+    "repo": "https://github.com/SukiSU-Nova/SukiSU_KernelPatch_patch",
+    "legacy": {
+      "patch_version": "0.13.9",
+      "tools_release": "0.13.9",
+      "tools_sha256": "6b5122046848865b1f68c04a45e34bbed81c9b535a42646a3ea423ce38a93aeb",
+      "payload_commit": "",
+      "payload_sha256": "396a20777668e85d674a23dd3945815f285332b5358be0bfc97297935e2d130b"
+    },
+    "abi2": {
+      "patch_version": "0.14.0-abi2",
+      "tools_release": "0.14.0",
+      "tools_sha256": "a6b912ca964d35427d7fbcd87273abac604970e9746fa0613362be971f07259d",
+      "payload_commit": "1c5b608916357ac86a94cc736e235db1fac4a29d",
+      "payload_sha256": ""
+    }
+  },
+  "roots": {
+    "official_ksu": {
+      "repo": "https://github.com/tiann/KernelSU.git",
+      "ref": "main",
+      "commit": ""
+    },
+    "ksu_next": {
+      "repo": "https://github.com/KernelSU-Next/KernelSU-Next.git",
+      "ref": "dev",
+      "commit": ""
+    },
+    "ksu_next_susfs": {
+      "repo": "https://github.com/pershoot/KernelSU-Next.git",
+      "ref": "dev-susfs",
+      "commit": "980cce072b9f62406de0779b30b9632e8e0fcd25"
+    },
+    "ksu_next_zeromount": {
+      "repo": "https://github.com/pershoot/KernelSU-Next.git",
+      "ref": "dev-susfs",
+      "commit": "83349468baf83112f7ed327d6f41ed443f443058"
+    },
+    "kowsu": {
+      "repo": "https://github.com/KOWX712/KernelSU.git",
+      "ref": "master",
+      "commit": ""
+    },
+    "sukisu_kpm": {
+      "repo": "https://github.com/SukiSU-Nova/SukiSU-Nova.git",
+      "ref": "v3.0.0",
+      "commit": "c60f21b9e00e35e898f8d21e0612465b76b9beec"
+    },
+    "sukisu_susfs": {
+      "repo": "https://github.com/SukiSU-Nova/SukiSU-Nova.git",
+      "ref": "builtin-new",
+      "commit": "5a3ec4145059ed2c4f22c70a16a28a616e104c33"
+    },
+    "sukisu_zeromount": {
+      "repo": "https://github.com/SukiSU-Nova/SukiSU-Nova.git",
+      "ref": "7fbbb1f12e2410b69c8ebf958be84f165b8d0c93",
+      "commit": "7fbbb1f12e2410b69c8ebf958be84f165b8d0c93"
+    },
+    "bakasu": {
+      "repo": "https://github.com/Baka-SU/BakaSU.git",
+      "ref": "main",
+      "commit": ""
+    },
+    "bakasu_susfs": {
+      "repo": "https://github.com/Baka-SU/BakaSU.git",
+      "ref": "main",
+      "commit": "963810b7a14406599ced98b8d64107921b01a951"
+    },
+    "bakasu_zeromount": {
+      "repo": "https://github.com/Baka-SU/BakaSU.git",
+      "ref": "fa8311f632a215b5381ec644627c6198d1e8a13e",
+      "commit": "fa8311f632a215b5381ec644627c6198d1e8a13e"
+    }
+  },
+  "finasu": {
+    "repo": "https://github.com/LyraVoid/FinaSU.git",
+    "release": "v2.0.6",
+    "commit": "2021267c6a532ebe46354cfeb6211baf15919d13",
+    "nomount_api": "23",
+    "manager_apk": "FinaSU_v2.0.6_33434-release.apk",
+    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.0.6/FinaSU_v2.0.6_33434-release.apk",
+    "manager_apk_sha256": "7bdb0440d9b8cb01b915adc225c6eee0cf3f6d14545f090ac804bd2b4a2c8dad",
+    "manager_cert_size": "0x02cc",
+    "manager_cert_sha256": "2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458",
+    "susfs_commits": {
+      "gki-android13-5.10": "1bea9e8fb4a64920f068e5da43f9751dfe601199",
+      "gki-android13-5.15": "fe943d15ec6a1891f7a360bf210589bdffe4e318",
+      "gki-android14-5.15": "10751e3c83f6e63f886cd2af937fd0a34463824b",
+      "gki-android14-6.1": "69b8e734920b8f9ed885ab8d112969719698e242"
+    },
+    "vendored_nomount_sha256": {
+      "nomount.c": "041c09ba94ab76ab67c25241bda563dd8cdbb6567e476c557909108088cf2813",
+      "nomount.h": "a396b6469fc4912e9d93179ace982468dc466f8b2a83ce6e4b606857b015941c",
+      "Kconfig": "68e1d5a393eed6026b071149d0998d1652a598dfbcd4e4cd98f23e178337dbca",
+      "Makefile": "1191fe9ef8e2f3549419fd90a118fbe3d11fc02a04b6353bae0e81be27e03e62"
+    }
+  },
+  "susfs": {
+    "repo": "https://gitlab.com/simonpunk/susfs4ksu.git",
+    "v24_commits": {
+      "gki-android13-5.10": "787b6b6cd2da0d221c6eafa0a0b618900307bbf0",
+      "gki-android13-5.15": "5ce1171a03e2a165515e119222ad8f22f6d3046b",
+      "gki-android14-5.15": "bb8ec39b1eb4c9b49061f96fb25abdb090accdb8",
+      "gki-android14-6.1": "84b95fd9aa1e653a8a876ccfb7ef47cff4e47586"
+    },
+    "su_session_v23_commits": {
+      "gki-android13-5.10": "7b08b969e3577d282b352a267cb343b02b707d2a",
+      "gki-android13-5.15": "adaef1c599e770707311ad36b015a0de3f30ac28",
+      "gki-android14-5.15": "ffa69590787d097f54cb60ed79fa6fd5e285bb41",
+      "gki-android14-6.1": "2e9f720d3af25e2c6678633cc5be82edae9708b3"
+    },
+    "ksun_zeromount_v23_commits": {
+      "gki-android13-5.10": "cfa82d53371b2dacb3ed79e31cb62a9cc349b5d5",
+      "gki-android13-5.15": "e30f1502a870434150efb16bd4a0d33277d7da57",
+      "gki-android14-5.15": "251a2ec4038ba241609fb4ad032ea0990cffa691",
+      "gki-android14-6.1": "ee155a1ad4219804a7c54cb39dd4fa1b5c2a3fa4"
+    }
+  },
+  "nomount": {
+    "repo": "https://github.com/maxsteeel/nomount.git",
+    "ref": "master"
+  },
+  "zeromount": {
+    "repo": "https://github.com/troy896/Super-Builders.git",
+    "commit": "2978dcad87dc7055e2e4596c603313c553a9a4b4",
+    "patch_sha256": {
+      "android13-5.10": "8c732bed88c2a4edb705aed8d4078f082c864003f5768cb1e89e4e34ac2a30ad",
+      "android13-5.15": "ff80cb950813c1e763cb588eb2d88ed9fcb6abccb6238dc50be1072b89f65d77",
+      "android14-5.15": "0eb3fb10de60dfad83f8304b531eaf52649322043782e9fcdcacf5fc46419179",
+      "android14-6.1": "5ee951743cfff33951b6b9ceef3dd8f97d34610311c689bf32095bdec2023e72"
+    }
+  },
+  "clang": {
+    "clang-r584948": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/b896c53892be0ae507473a9f3dce67907edf4965/clang-r584948.tar.gz",
+    "clang-r596125": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/b896c53892be0ae507473a9f3dce67907edf4965/clang-r596125.tar.gz",
+    "clang-r416183b1": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/2cddc8015b6a61bbcb8bb58e55d67e4e4b4db6d2/clang-r416183b1.tar.gz",
+    "clang-r450784d": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/c9c9d70ad5cb62dd761adccd87c34e8a35846a81/clang-r450784d.tar.gz",
+    "clang-r487747c": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/7154d3eddcb62ff7909a6ae2bf0c03e445e65bc4/clang-r487747c.tar.gz",
+    "clang-r536225": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/96266255abde668f1bf100bf2c47363b96b7a21e/clang-r536225.tar.gz",
+    "clang-r547379": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/9916fb51ccb914d62d35ad9a7b9b21d2ef046928/clang-r547379.tar.gz",
+    "clang-r563880c": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/9916fb51ccb914d62d35ad9a7b9b21d2ef046928/clang-r563880c.tar.gz"
+  }
+}

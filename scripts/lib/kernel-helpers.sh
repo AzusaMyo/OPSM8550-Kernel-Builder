@@ -4,6 +4,12 @@
 # This file is sourced, not executed.
 #
 
+_KERNEL_HELPERS_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_KERNEL_HELPERS_LIB_DIR}/profile-data.sh"
+fi
+
 # ---- Small utilities ---------------------------------------------------------
 
 ensure_line_in_file() {
@@ -206,6 +212,7 @@ disable_config_values() {
 
 enable_susfs_configs() {
   local config_file="$1"
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
   enable_config_values "$config_file" \
     CONFIG_KSU_SUSFS \
     CONFIG_KSU_SUSFS_SUS_PATH \
@@ -216,9 +223,9 @@ enable_susfs_configs() {
     CONFIG_KSU_SUSFS_ENABLE_LOG \
     CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
     CONFIG_KSU_SUSFS_OPEN_REDIRECT
-  if [[ "$KSU_TYPE" == SukiSU-Ultra-with-susfs* ]]; then
+  if [[ "$ROOT_FLAVOR" == sukisu ]]; then
     enable_config_values "$config_file" CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-    if [[ "$KSU_TYPE" != *zeromount* ]]; then
+    if [[ "$ENABLE_ZEROMOUNT" != 1 ]]; then
       enable_config_values "$config_file" CONFIG_KSU_SUSFS_INLINE_HOOK
     fi
   else
@@ -267,19 +274,21 @@ verify_kernel_release_identity() {
 apply_variant_configs() {
   local config_file="$1"
 
-  if [[ "$KSU_TYPE" == *susfs* ]]; then
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+
+  if [[ "$ENABLE_SUSFS" == 1 ]]; then
     enable_susfs_configs "$config_file"
   fi
 
-  if [[ "$KSU_TYPE" != "None" ]]; then
+  if [[ "$ROOT_FLAVOR" != none ]]; then
     enable_ksu_common_configs "$config_file"
   fi
 
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     # Built-in FinaSU resolves data symbols and requires KALLSYMS_ALL.
     enable_config_values "$config_file" CONFIG_KSU CONFIG_KPROBES CONFIG_EXT4_FS CONFIG_KALLSYMS CONFIG_KALLSYMS_ALL CONFIG_KSU_DYNAMIC_MANAGER CONFIG_HEADERS_INSTALL
     disable_config_values "$config_file" CONFIG_KSU_DISABLE_MANAGER CONFIG_KSU_DISABLE_POLICY CONFIG_KSU_DEBUG
-    if [[ "$KSU_TYPE" == *susfs* ]]; then
+    if [[ "$ENABLE_SUSFS" == 1 ]]; then
       enable_config_values "$config_file" CONFIG_THREAD_INFO_IN_TASK CONFIG_KSU_HOOK_SUSFS_INLINE
       disable_config_values "$config_file" CONFIG_KSU_HOOK_TRACEPOINT
     else
@@ -288,15 +297,15 @@ apply_variant_configs() {
     fi
   fi
 
-  if [[ "$KSU_TYPE" == *nomount* ]]; then
+  if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
     enable_config_values "$config_file" CONFIG_KEYS CONFIG_NOMOUNT
   fi
 
-  if [[ "$KSU_TYPE" == *zeromount* ]]; then
+  if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
     enable_config_values "$config_file" CONFIG_ZEROMOUNT
   fi
 
-  if [[ "$KSU_TYPE" == *KPM* ]]; then
+  if [[ "$ENABLE_KPM" == 1 ]]; then
     enable_config_values "$config_file" CONFIG_KPM CONFIG_KALLSYMS CONFIG_KALLSYMS_ALL
   fi
 
@@ -317,7 +326,7 @@ require_config_disabled() {
   local config_file="$1"
   local key="$2"
 
-  if grep -q "^${key}=y$" "$config_file"; then
+  if grep -Eq "^${key}=(y|m)$" "$config_file"; then
     echo "::error::Expected ${key} to stay disabled in ${config_file}, but it is enabled."
     grep -n "${key}" "$config_file" || true
     exit 1

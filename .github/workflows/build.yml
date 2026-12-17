@@ -205,7 +205,7 @@ jobs:
       - name: Set build metadata
         id: metadata
         env:
-          BUILD_INPUT_HASH: ${{ hashFiles('scripts/resolve-profile.sh', 'scripts/compile-kernel.sh', 'scripts/lib/*.sh', 'scripts/patches/*.patch', 'scripts/download-clang.sh') }}
+          BUILD_INPUT_HASH: ${{ hashFiles('scripts/config/pins.json', 'scripts/config/profiles.json', 'scripts/resolve-profile.sh', 'scripts/compile-kernel.sh', 'scripts/lib/pins.sh', 'scripts/lib/profile-data.sh', 'scripts/lib/root-source.sh', 'scripts/lib/finasu-release.sh', 'scripts/lib/finasu-manager.sh', 'scripts/lib/finasu-integration.sh', 'scripts/lib/kernel-helpers.sh', 'scripts/lib/ksu-setup.sh', 'scripts/lib/ksu-uapi.sh', 'scripts/lib/susfs-apply.sh', 'scripts/lib/nomount-setup.sh', 'scripts/lib/zeromount-setup.sh', 'scripts/patches/*.patch', 'scripts/download-clang.sh') }}
         run: bash scripts/set-build-metadata.sh
 
       - name: Restore AOSP Clang cache
@@ -214,7 +214,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: toolchains/${{ steps.resolve.outputs.clang_version }}
-          key: ${{ runner.os }}-aosp-clang-v2-${{ steps.resolve.outputs.clang_version }}-${{ hashFiles('scripts/download-clang.sh') }}
+          key: ${{ runner.os }}-aosp-clang-v3-${{ steps.resolve.outputs.clang_version }}-${{ steps.resolve.outputs.clang_pin_hash }}-${{ hashFiles('scripts/download-clang.sh') }}
 
       - name: Restore ccache
         id: ccache-restore
@@ -226,6 +226,7 @@ jobs:
           restore-keys: |
             ${{ env.CCACHE_WEEK }}
             ${{ env.CCACHE_KEY_PREFIX }}-
+            ${{ env.CCACHE_SHARED_PREFIX }}-
 
       - name: Restore AnyKernel3 cache
         if: inputs.build_mode != 'Patch/config validation only'
@@ -235,6 +236,13 @@ jobs:
           key: ${{ runner.os }}-anykernel3-${{ steps.resolve.outputs.anykernel_commit }}
           restore-keys: |
             ${{ runner.os }}-anykernel3-
+
+      - name: Cache verified packaging tools
+        if: inputs.build_mode != 'Patch/config validation only' && (steps.resolve.outputs.soc == 'sm8650' || steps.resolve.outputs.enable_kpm == '1')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .packaging-tools
+          key: packaging-tools-v1-${{ steps.resolve.outputs.packaging_tools_key }}
 
       - name: Clone kernel source
         run: |
@@ -249,28 +257,31 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          bash scripts/install-dependencies.sh \
-            bc \
-            bison \
-            build-essential \
-            ccache \
-            clang \
-            cpio \
-            curl \
-            dwarves \
-            flex \
-            gcc-aarch64-linux-gnu \
-            git \
-            jq \
-            libdw-dev \
-            libelf-dev \
-            libssl-dev \
-            lld \
-            llvm \
-            lz4 \
-            python3 \
-            rsync \
-            zip
+          deps=(
+            bc
+            bison
+            build-essential
+            ccache
+            curl
+            dwarves
+            flex
+            git
+            jq
+            libdw-dev
+            libelf-dev
+            libssl-dev
+            python3
+            rsync
+          )
+          if [[ "$BUILD_MODE" == 'Patch/config validation only' ]]; then
+            deps+=(clang lld llvm)
+          else
+            deps+=(cpio lz4 zip)
+            if [[ "${ENABLE_KPM:-0}" == 1 && "${KPM_ABI_VERSION:-}" == 2 ]]; then
+              deps+=(gcc-aarch64-linux-gnu)
+            fi
+          fi
+          bash scripts/install-dependencies.sh "${deps[@]}"
 
       - name: Validate AOSP Clang
         if: inputs.build_mode != 'Patch/config validation only'
@@ -284,14 +295,8 @@ jobs:
         id: compile
         env:
           CACHE_RESTORE_KIND: ${{ steps.ccache-restore.outputs.cache-hit == 'true' && 'exact' || steps.ccache-restore.outputs.cache-matched-key != '' && 'fallback' || 'cold' }}
+          KPM_CACHE_DIR: ${{ github.workspace }}/.packaging-tools
         run: bash "${GITHUB_WORKSPACE}/scripts/compile-kernel.sh"
-
-      - name: Cache verified packaging tools
-        if: inputs.build_mode != 'Patch/config validation only' && (env.SOC == 'sm8650' || contains(matrix.ksu_type, 'KPM'))
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .packaging-tools
-          key: magisk-apk-${{ hashFiles('scripts/make-anykernel-zip.sh') }}
 
       - name: Make device-checked AnyKernel3 package
         id: package

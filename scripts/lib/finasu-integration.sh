@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # Built-in integration checks for the reviewed FinaSU release.
+_FINASU_INTEGRATION_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=finasu-release.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/finasu-release.sh"
+. "${_FINASU_INTEGRATION_LIB_DIR}/finasu-release.sh"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_FINASU_INTEGRATION_LIB_DIR}/profile-data.sh"
+fi
 
 apply_finasu_compat() {
-  [[ "$KSU_TYPE" == FinaSU* ]] || return 0
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+  [[ "$ROOT_FLAVOR" == finasu ]] || return 0
   local patch_file
   if [[ "$(git -C "$KSU_REPO_DIR" rev-parse HEAD)" != "$FINASU_COMMIT" ]]; then
     echo "::error::FinaSU compatibility patch requires $FINASU_RELEASE ($FINASU_COMMIT)."
     return 1
   fi
-  patch_file="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../patches/finasu-netisolate-stack.patch"
+  patch_file="${_FINASU_INTEGRATION_LIB_DIR}/../patches/finasu-netisolate-stack.patch"
   if ! git -C "$KSU_REPO_DIR" apply --reverse --check "$patch_file" 2>/dev/null; then
     git -C "$KSU_REPO_DIR" apply --check "$patch_file" || return 1
     git -C "$KSU_REPO_DIR" apply "$patch_file" || return 1
@@ -53,12 +59,11 @@ install_finasu_nomount() {
   # These are FinaSU's reviewed v2.3.1 sources, paired with the ksud wire ABI.
   (
     cd "$source_dir" || exit 1
-    sha256sum --check <<'SUMS'
-041c09ba94ab76ab67c25241bda563dd8cdbb6567e476c557909108088cf2813  nomount.c
-a396b6469fc4912e9d93179ace982468dc466f8b2a83ce6e4b606857b015941c  nomount.h
-68e1d5a393eed6026b071149d0998d1652a598dfbcd4e4cd98f23e178337dbca  Kconfig
-1191fe9ef8e2f3549419fd90a118fbe3d11fc02a04b6353bae0e81be27e03e62  Makefile
-SUMS
+    printf '%s  %s\n' \
+      "${FINASU_NOMOUNT_SHA256[nomount.c]}" nomount.c \
+      "${FINASU_NOMOUNT_SHA256[nomount.h]}" nomount.h \
+      "${FINASU_NOMOUNT_SHA256[Kconfig]}" Kconfig \
+      "${FINASU_NOMOUNT_SHA256[Makefile]}" Makefile | sha256sum --check
   ) || return 1
   wire_nomount_source "$source_dir" "$NOMOUNT_REF" "$NOMOUNT_COMMIT"
   [[ "$NOMOUNT_VERSION" == "$FINASU_NOMOUNT_API" ]] || {

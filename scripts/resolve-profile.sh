@@ -175,33 +175,29 @@ elif [[ -n "$KSU_REPO" && -z "$KSU_COMMIT" ]]; then
   KSU_COMMIT="$(git_resolve_branch_commit "$KSU_REPO" "$KSU_REF")"
 fi
 
-SUSFS_REPO="https://gitlab.com/simonpunk/susfs4ksu.git"
+  SUSFS_REPO="$SUSFS_PIN_REPO"
 SUSFS_REF=""
 SUSFS_COMMIT=""
 SUSFS_PATCH_FILE=""
 SUSFS_MIN_VERSION=""
-if [[ "$KSU_TYPE" == *susfs* ]]; then
+if [[ "$ENABLE_SUSFS" == 1 ]]; then
   SUSFS_MIN_VERSION="2.3.0"
   resolve_susfs_settings "$SOC" "$KERNEL_BRANCH"
-  case "$KSU_TYPE" in
-    FinaSU-with-susfs|FinaSU-with-susfs-nomount)
+  case "${ROOT_FLAVOR}:${ENABLE_ZEROMOUNT}" in
+    finasu:*)
       SUSFS_MIN_VERSION="2.4.0"
       SUSFS_COMMIT="$(finasu_susfs_commit "$SUSFS_REF")"
       ;;
-    KernelSU-Next-with-susfs-zeromount)
+    ksun:1)
       SUSFS_COMMIT="$(kernelsu_next_zeromount_susfs_commit "$SUSFS_REF")"
       ;;
-    KernelSU-Next-with-susfs*)
-      SUSFS_MIN_VERSION="2.4.0"
-      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
-      ;;
-    SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|BakaSU-with-susfs|BakaSU-with-susfs-nomount)
-      SUSFS_MIN_VERSION="2.4.0"
-      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
-      ;;
-    SukiSU-Ultra-with-susfs-zeromount-KPM|BakaSU-with-susfs-zeromount)
+    *:1)
       SUSFS_COMMIT="$(su_session_compatible_susfs_commit "$SUSFS_REF")"
       echo "::notice::Using su-session-compatible SUSFS v2.3.0 commit $SUSFS_COMMIT for $SUSFS_REF ($KSU_TYPE)."
+      ;;
+    ksun:0|sukisu:0|bakasu:0)
+      SUSFS_MIN_VERSION="2.4.0"
+      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
       ;;
   esac
   if [[ ! "$SUSFS_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
@@ -210,11 +206,11 @@ if [[ "$KSU_TYPE" == *susfs* ]]; then
   fi
 fi
 
-ZEROMOUNT_REPO="https://github.com/troy896/Super-Builders.git"
+ZEROMOUNT_REPO="$ZEROMOUNT_PIN_REPO"
 ZEROMOUNT_COMMIT=""
 ZEROMOUNT_GKI_TAG=""
-if [[ "$KSU_TYPE" == *zeromount* ]]; then
-  ZEROMOUNT_COMMIT="2978dcad87dc7055e2e4596c603313c553a9a4b4"
+if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
+  ZEROMOUNT_COMMIT="$ZEROMOUNT_PIN_COMMIT"
   ZEROMOUNT_GKI_TAG="${SUSFS_REF#gki-}"
   case "$ZEROMOUNT_GKI_TAG" in
     android13-5.10|android13-5.15|android14-5.15|android14-6.1) ;;
@@ -241,8 +237,10 @@ fi
 # Kernel-SU/AnyKernel3 disappeared on 2026-09-15 and made every matrix entry
 # fail during profile resolution. Use the canonical upstream and pin the tested
 # revision so packaging does not change underneath otherwise identical builds.
-ANYKERNEL_REPO="https://github.com/osm0sis/AnyKernel3.git"
-ANYKERNEL_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
+ANYKERNEL_REPO="$ANYKERNEL_PIN_REPO"
+ANYKERNEL_COMMIT="$ANYKERNEL_PIN_COMMIT"
+CLANG_PIN_HASH="$(clang_pin_url_hash "$CLANG_VERSION")"
+PACKAGING_TOOLS_KEY="$(packaging_tools_cache_key)"
 
 case "$KERNEL_SOURCE" in
   OnePlusOSS)
@@ -300,7 +298,15 @@ esac
   echo "KERNEL_COMMIT=$KERNEL_COMMIT"
   echo "MODULES_COMMIT=$MODULES_COMMIT"
   echo "CLANG_VERSION=$CLANG_VERSION"
+  echo "CLANG_PIN_HASH=$CLANG_PIN_HASH"
+  echo "PACKAGING_TOOLS_KEY=$PACKAGING_TOOLS_KEY"
   echo "KSU_TYPE=$KSU_TYPE"
+  echo "ROOT_FLAVOR=$ROOT_FLAVOR"
+  echo "ENABLE_SUSFS=$ENABLE_SUSFS"
+  echo "ENABLE_NOMOUNT=$ENABLE_NOMOUNT"
+  echo "ENABLE_ZEROMOUNT=$ENABLE_ZEROMOUNT"
+  echo "ENABLE_KPM=$ENABLE_KPM"
+  echo "KPM_ABI_VERSION=$KPM_ABI_VERSION"
   echo "KSU_REPO=$KSU_REPO"
   echo "KSU_REF=$KSU_REF"
   echo "KSU_COMMIT=$KSU_COMMIT"
@@ -340,7 +346,15 @@ esac
   echo "kernel_commit=$KERNEL_COMMIT"
   echo "modules_commit=$MODULES_COMMIT"
   echo "clang_version=$CLANG_VERSION"
+  echo "clang_pin_hash=$CLANG_PIN_HASH"
+  echo "packaging_tools_key=$PACKAGING_TOOLS_KEY"
   echo "ksu_type=$KSU_TYPE"
+  echo "root_flavor=$ROOT_FLAVOR"
+  echo "enable_susfs=$ENABLE_SUSFS"
+  echo "enable_nomount=$ENABLE_NOMOUNT"
+  echo "enable_zeromount=$ENABLE_ZEROMOUNT"
+  echo "enable_kpm=$ENABLE_KPM"
+  echo "kpm_abi_version=$KPM_ABI_VERSION"
   echo "rom_gki_module_compat=$ROM_GKI_MODULE_COMPAT"
   echo "ksu_commit=$KSU_COMMIT"
   echo "susfs_ref=$SUSFS_REF"
@@ -379,7 +393,7 @@ esac
   if [[ -n "$KSU_COMMIT" ]]; then
     echo "- KernelSU commit: \`${KSU_COMMIT}\` ($KSU_REF)"
   fi
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     echo "- FinaSU manager: [$FINASU_MANAGER_APK]($FINASU_MANAGER_URL)"
     echo "- Manager APK SHA-256: \`$FINASU_MANAGER_APK_SHA256\`"
   fi
@@ -392,7 +406,7 @@ esac
   if [[ -n "$ZEROMOUNT_COMMIT" ]]; then
     echo "- ZeroMount: $ZEROMOUNT_GKI_TAG (\`${ZEROMOUNT_COMMIT}\`, experimental)"
   fi
-  if [[ "$KSU_TYPE" == *KPM* ]]; then
+  if [[ "$ENABLE_KPM" == 1 ]]; then
     echo "- KPM: enabled (experimental)"
   fi
   echo "- AnyKernel3 commit: \`${ANYKERNEL_COMMIT}\`"

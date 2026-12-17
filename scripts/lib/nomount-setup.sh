@@ -77,15 +77,7 @@ install_nomount() {
   local commit="$3"
   local repo_dir="NoMount"
 
-  rm -rf "$repo_dir"
-  git init -q "$repo_dir"
-  git -C "$repo_dir" remote add origin "$repo"
-  git_fetch_retry "$repo_dir" --depth=1 --no-tags origin "$commit"
-  git -C "$repo_dir" checkout -q --detach FETCH_HEAD
-  test "$(git -C "$repo_dir" rev-parse HEAD)" = "$commit" || {
-    echo "::error::NoMount checkout does not match resolved commit $commit ($ref)."
-    exit 1
-  }
+  git_checkout_pinned_commit "$repo" "$commit" "$repo_dir" "NoMount ($ref)" || exit 1
   wire_nomount_source "$repo_dir/kernel/src" "$ref" "$commit"
 }
 

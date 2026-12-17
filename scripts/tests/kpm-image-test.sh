@@ -37,6 +37,7 @@ EOF
 cat > "$fixture/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+echo download >> "${KPM_DOWNLOAD_TRACE:-/dev/null}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     https://*) asset="${1##*/}" ;;
@@ -74,4 +75,24 @@ if verify_kpm_image_patch "$fixture/Image" "$fixture/proof.txt" >/dev/null; then
   echo 'FAIL: package gate accepted an Image changed after verification'
   exit 1
 fi
-echo 'PASS: KPM download integrity, patch failures, atomic replacement, inspection, and package hash gate'
+
+# Exercise KPM_CACHE_DIR: miss populates cache, hit skips curl, corrupted cache falls back to download.
+export KPM_CACHE_DIR="$fixture/kpm-cache"
+export KPM_DOWNLOAD_TRACE="$fixture/downloads.log"
+: > "$KPM_DOWNLOAD_TRACE"
+echo original > "$fixture/Image"
+patch_kpm_image "$fixture/Image" "$fixture/proof.txt"
+verify_kpm_image_patch "$fixture/Image" "$fixture/proof.txt"
+[[ "$(wc -l < "$KPM_DOWNLOAD_TRACE" | tr -d ' ')" == "2" ]]
+: > "$KPM_DOWNLOAD_TRACE"
+echo original > "$fixture/Image"
+patch_kpm_image "$fixture/Image" "$fixture/proof.txt"
+verify_kpm_image_patch "$fixture/Image" "$fixture/proof.txt"
+[[ ! -s "$KPM_DOWNLOAD_TRACE" ]]
+echo tampered > "$KPM_CACHE_DIR/kptools-${KPM_TOOLS_SHA256}"
+echo original > "$fixture/Image"
+patch_kpm_image "$fixture/Image" "$fixture/proof.txt"
+verify_kpm_image_patch "$fixture/Image" "$fixture/proof.txt"
+[[ "$(wc -l < "$KPM_DOWNLOAD_TRACE" | tr -d ' ')" == "1" ]]
+
+echo 'PASS: KPM download integrity, cache reuse/repair, patch failures, atomic replacement, inspection, and package hash gate'

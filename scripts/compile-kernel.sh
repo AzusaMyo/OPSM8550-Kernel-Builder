@@ -5,6 +5,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/profile-data.sh
+. "${SCRIPT_DIR}/lib/profile-data.sh"
+# shellcheck source=lib/build-metadata.sh
+. "${SCRIPT_DIR}/lib/build-metadata.sh"
 # shellcheck source=lib/git-helpers.sh
 . "${SCRIPT_DIR}/lib/git-helpers.sh"
 # shellcheck source=lib/kernel-helpers.sh
@@ -42,13 +46,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${BUILD_MODE:?}"
 : "${ROM_GKI_MODULE_COMPAT:=0}"
 
+parse_ksu_capabilities "$KSU_TYPE"
+
 BUILD_STARTED_AT="$(date +%s)"
 CONFIG_SECONDS=0
 COMPILE_SECONDS=0
 BUILD_PHASE="setup"
-
-# shellcheck source=lib/build-metadata.sh
-. "$SCRIPT_DIR/lib/build-metadata.sh"
 
 publish_performance_summary() {
   local status="$?"
@@ -162,15 +165,15 @@ repair_extract_cert_key_pass_guard "$EXTRACT_CERT_SOURCE"
 repair_libbpf_strchr_qualifier
 install_ksu_variant "${KSU_TYPE}"
 apply_finasu_compat
-if [[ "$KSU_TYPE" == FinaSU* ]]; then
+if [[ "$ROOT_FLAVOR" == finasu ]]; then
   python3 "${SCRIPT_DIR}/tests/finasu-manager-test.py" "$KSU_KERNEL_DIR"
 fi
 
-if [[ "$KSU_TYPE" == *KPM* ]]; then
+if [[ "$ENABLE_KPM" == 1 ]]; then
   verify_kpm_source_integration "${KSU_KERNEL_DIR}"
 fi
 
-if [[ "$KSU_TYPE" == *susfs* ]]; then
+if [[ "$ENABLE_SUSFS" == 1 ]]; then
   : "${SUSFS_REF:?}"
   : "${SUSFS_COMMIT:?}"
   : "${SUSFS_PATCH_FILE:?}"
@@ -180,7 +183,7 @@ fi
 
 apply_ksu_uapi_backports
 
-if [[ "$KSU_TYPE" == *zeromount* ]]; then
+if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
   : "${ZEROMOUNT_REPO:?}"
   : "${ZEROMOUNT_COMMIT:?}"
   : "${ZEROMOUNT_GKI_TAG:?}"
@@ -188,11 +191,11 @@ if [[ "$KSU_TYPE" == *zeromount* ]]; then
   verify_zeromount_source_integration
 fi
 
-if [[ "$KSU_TYPE" == *nomount* ]]; then
+if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
   : "${NOMOUNT_REPO:?}"
   : "${NOMOUNT_REF:?}"
   : "${NOMOUNT_COMMIT:?}"
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     install_finasu_nomount
   else
     install_nomount "$NOMOUNT_REPO" "$NOMOUNT_REF" "$NOMOUNT_COMMIT"
@@ -232,17 +235,17 @@ if [[ "$ROM_GKI_MODULE_COMPAT" == 1 ]]; then
   }
 fi
 
-if [[ "$KSU_TYPE" != "None" ]]; then
+if [[ "$ROOT_FLAVOR" != none ]]; then
   require_config_enabled out/.config CONFIG_KSU
 fi
-if [[ "$KSU_TYPE" == FinaSU* ]]; then
+if [[ "$ROOT_FLAVOR" == finasu ]]; then
   for key in CONFIG_KPROBES CONFIG_EXT4_FS CONFIG_KALLSYMS CONFIG_KALLSYMS_ALL CONFIG_KSU_DYNAMIC_MANAGER CONFIG_HEADERS_INSTALL; do
     require_config_enabled out/.config "$key"
   done
   for key in CONFIG_KSU_DISABLE_MANAGER CONFIG_KSU_DISABLE_POLICY CONFIG_KSU_DEBUG; do
     require_config_disabled out/.config "$key"
   done
-  if [[ "$KSU_TYPE" == *susfs* ]]; then
+  if [[ "$ENABLE_SUSFS" == 1 ]]; then
     require_config_enabled out/.config CONFIG_THREAD_INFO_IN_TASK
     require_config_enabled out/.config CONFIG_KSU_HOOK_SUSFS_INLINE
     require_config_disabled out/.config CONFIG_KSU_HOOK_TRACEPOINT
@@ -255,32 +258,32 @@ if [[ "$KSU_TYPE" == FinaSU* ]]; then
   fi
   # Driver-only smoke targets do not necessarily prepare UAPI headers. Install
   # them first, then make missing preinit support fatal for every compile.
-  make "${MAKE_ARGS[@]}" headers_install
+  make -j"$(nproc)" "${MAKE_ARGS[@]}" headers_install
   test -s out/usr/include/linux/unistd.h
   MAKE_ARGS+=(KSU_REQUIRE_PREINIT=1)
 fi
-if [[ "$KSU_TYPE" == *susfs* ]]; then
+if [[ "$ENABLE_SUSFS" == 1 ]]; then
   require_config_enabled  out/.config CONFIG_KSU_SUSFS
   require_config_enabled  out/.config CONFIG_KSU_SUSFS_SUS_MAP
   require_config_enabled  out/.config CONFIG_KSU_SUSFS_OPEN_REDIRECT
   require_config_disabled out/.config CONFIG_KSU_MANUAL_HOOK
-  if [[ "$KSU_TYPE" == SukiSU-Ultra-with-susfs* ]]; then
+  if [[ "$ROOT_FLAVOR" == sukisu ]]; then
     require_config_enabled out/.config CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-    if [[ "$KSU_TYPE" != *zeromount* ]]; then
+    if [[ "$ENABLE_ZEROMOUNT" != 1 ]]; then
       require_config_enabled out/.config CONFIG_KSU_SUSFS_INLINE_HOOK
     fi
   else
     require_config_disabled out/.config CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
   fi
 fi
-if [[ "$KSU_TYPE" == *nomount* ]]; then
+if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
   require_config_enabled out/.config CONFIG_KEYS
   require_config_enabled out/.config CONFIG_NOMOUNT
 fi
-if [[ "$KSU_TYPE" == *zeromount* ]]; then
+if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
   require_config_enabled out/.config CONFIG_ZEROMOUNT
 fi
-if [[ "$KSU_TYPE" == *KPM* ]]; then
+if [[ "$ENABLE_KPM" == 1 ]]; then
   require_config_enabled out/.config CONFIG_KPM
   require_config_enabled out/.config CONFIG_KALLSYMS
   require_config_enabled out/.config CONFIG_KALLSYMS_ALL
@@ -295,7 +298,7 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
   # linked with libcrypto, rather than treated as an arm64 kernel object.
   EXTRACT_CERT_TARGET='certs/'
   [[ "$EXTRACT_CERT_SOURCE" != scripts/* ]] || EXTRACT_CERT_TARGET=scripts
-  if ! make "${MAKE_ARGS[@]}" "$EXTRACT_CERT_TARGET" || \
+  if ! make -j"$(nproc)" "${MAKE_ARGS[@]}" "$EXTRACT_CERT_TARGET" || \
      [[ ! -x "out/${EXTRACT_CERT_SOURCE%.c}" ]]; then
     COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
     echo "::error::Kernel certificate host-tool smoke compile failed."
@@ -304,10 +307,10 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
   COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
 
   SMOKE_TARGETS=()
-  if [[ "$KSU_TYPE" == FinaSU* && "$KSU_TYPE" != *susfs* ]]; then
+  if [[ "$ROOT_FLAVOR" == finasu && "$ENABLE_SUSFS" != 1 ]]; then
     SMOKE_TARGETS+=("${KSU_DRIVER_DIR}/kernelsu/")
   fi
-  if [[ "$KSU_TYPE" == *susfs* ]]; then
+  if [[ "$ENABLE_SUSFS" == 1 ]]; then
     SMOKE_TARGETS+=(
       fs/susfs.o
       fs/exec.o
@@ -317,14 +320,14 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
       kernel/reboot.o
       "${KSU_DRIVER_DIR}/kernelsu/"
     )
-    if [[ "$KSU_TYPE" == FinaSU* ]]; then
+    if [[ "$ROOT_FLAVOR" == finasu ]]; then
       SMOKE_TARGETS+=(fs/open.o fs/read_write.o kernel/sys.o "${KSU_DRIVER_DIR}/input/input.o")
     fi
   fi
-  if [[ "$KSU_TYPE" == *nomount* ]]; then
+  if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
     SMOKE_TARGETS+=("${NOMOUNT_FS_DIR}/nomount/nomount.o")
   fi
-  if [[ "$KSU_TYPE" == *zeromount* ]]; then
+  if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
     SMOKE_TARGETS+=(
       fs/zeromount.o
       fs/namei.o
@@ -335,8 +338,8 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
       fs/proc/base.o
     )
   fi
-  if [[ "$KSU_TYPE" == *KPM* ]]; then
-    if [[ "$KSU_TYPE" != *susfs* ]]; then
+  if [[ "$ENABLE_KPM" == 1 ]]; then
+    if [[ "$ENABLE_SUSFS" != 1 ]]; then
       SMOKE_TARGETS+=("${KSU_DRIVER_DIR}/kernelsu/")
     fi
     # Building the KernelSU directory includes all CONFIG_KPM objects as well
@@ -359,20 +362,20 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
       exit 1
     fi
     COMPILE_SECONDS=$((COMPILE_SECONDS + $(date +%s) - COMPILE_STARTED_AT))
-    if [[ "$KSU_TYPE" == *susfs* ]]; then
+    if [[ "$ENABLE_SUSFS" == 1 ]]; then
       verify_susfs_hook_linkage
       verify_susfs_binary_presence
     fi
-    if [[ "$KSU_TYPE" == FinaSU* ]]; then
+    if [[ "$ROOT_FLAVOR" == finasu ]]; then
       verify_finasu_preinit_binary . finasu-preinit-proof.txt
     fi
-    if [[ "$KSU_TYPE" == *nomount* ]]; then
+    if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
       verify_nomount_binary_presence
     fi
-    if [[ "$KSU_TYPE" == *zeromount* ]]; then
+    if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
       verify_zeromount_binary_presence
     fi
-    if [[ "$KSU_TYPE" == *KPM* ]]; then
+    if [[ "$ENABLE_KPM" == 1 ]]; then
       verify_kpm_binary_presence
     fi
   fi
@@ -390,6 +393,8 @@ fi
 BUILD_PHASE="kernel compilation"
 COMPILE_STARTED_AT="$(date +%s)"
 (
+  sleep_pid=""
+  trap '[[ -z "${sleep_pid:-}" ]] || kill "$sleep_pid" 2>/dev/null || true; exit 0' TERM INT
   while true; do
     {
       echo "==== BUILD RESOURCES $(date -u +'%Y-%m-%d %H:%M:%S UTC') ===="
@@ -398,8 +403,11 @@ COMPILE_STARTED_AT="$(date +%s)"
       free -h
       df -h .
       ps -C ld.lld -o pid,rss,vsz,pcpu,etime,comm || true
-    } | tee -a build-resources.log
-    sleep 30
+    } >> build-resources.log
+    sleep 30 &
+    sleep_pid=$!
+    wait "$sleep_pid" || break
+    sleep_pid=""
   done
 ) &
 BUILD_RESOURCE_MONITOR_PID=$!
@@ -442,27 +450,27 @@ if ! strings out/arch/arm64/boot/Image | grep -F "Linux version ${KERNEL_RELEASE
   exit 1
 fi
 echo "[+] Kernel release identity verified: ${KERNEL_RELEASE}"
-if [[ "$KSU_TYPE" == FinaSU* ]]; then
+if [[ "$ROOT_FLAVOR" == finasu ]]; then
   verify_finasu_manager_binary out/arch/arm64/boot/Image finasu-manager-proof.txt
   verify_finasu_preinit_binary . finasu-preinit-proof.txt out/arch/arm64/boot/Image
 fi
-if [[ "$KSU_TYPE" == *susfs* ]]; then
+if [[ "$ENABLE_SUSFS" == 1 ]]; then
   echo "==== SUSFS CONFIG SNAPSHOT ===="
   grep -E '^CONFIG_KSU_SUSFS|^CONFIG_KSU_MANUAL_HOOK|^CONFIG_TMPFS_XATTR=|^CONFIG_NOMOUNT=' out/.config || true
-  if [[ "$KSU_TYPE" == BakaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == bakasu ]]; then
     verify_bakasu_susfs_hook_mode
   fi
   verify_susfs_binary_presence
 fi
-if [[ "$KSU_TYPE" == *nomount* ]]; then
+if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
   verify_nomount_binary_presence
 fi
-if [[ "$KSU_TYPE" == *zeromount* ]]; then
+if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
   echo "==== ZEROMOUNT CONFIG SNAPSHOT ===="
   grep -E '^CONFIG_ZEROMOUNT=|^CONFIG_KSU_SUSFS=' out/.config || true
   verify_zeromount_binary_presence
 fi
-if [[ "$KSU_TYPE" == *KPM* ]]; then
+if [[ "$ENABLE_KPM" == 1 ]]; then
   echo "==== KPM CONFIG SNAPSHOT ===="
   grep -E '^CONFIG_KPM=|^CONFIG_KALLSYMS(_ALL)?=' out/.config || true
   verify_kpm_binary_presence

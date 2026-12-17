@@ -4,6 +4,12 @@
 # executed. Depends on lib/git-helpers.sh and lib/kernel-helpers.sh.
 #
 
+_SUSFS_APPLY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_SUSFS_APPLY_LIB_DIR}/profile-data.sh"
+fi
+
 version_is_at_least() {
   local actual="$1"
   local minimum="$2"
@@ -11,10 +17,8 @@ version_is_at_least() {
 }
 
 is_sukisu_susfs_variant() {
-  case "${KSU_TYPE:-}" in
-    SukiSU-Ultra-with-susfs-KPM|SukiSU-Ultra-with-susfs-nomount-KPM|SukiSU-Ultra-with-susfs-zeromount-KPM) return 0 ;;
-    *) return 1 ;;
-  esac
+  parse_ksu_capabilities "${KSU_TYPE:-None}" 2>/dev/null || return 1
+  [[ "$ROOT_FLAVOR" == sukisu && "$ENABLE_SUSFS" == 1 ]]
 }
 
 apply_susfs_task_mmu_fix() {
@@ -472,15 +476,7 @@ apply_susfs_full() {
   ksu_kernel_dir="$(readlink -f "${ksu_driver_dir}/kernelsu")"
   ksu_repo_dir="$(dirname "${ksu_kernel_dir}")"
 
-  rm -rf susfs
-  git init -q susfs
-  git -C susfs remote add origin "$SUSFS_REPO"
-  git_fetch_retry susfs --depth=1 --no-tags origin "$susfs_commit"
-  git -C susfs checkout -q --detach FETCH_HEAD
-  test "$(git -C susfs rev-parse HEAD)" = "$susfs_commit" || {
-    echo "::error::susfs checkout does not match resolved commit $susfs_commit ($susfs_ref)."
-    exit 1
-  }
+  git_checkout_pinned_commit "$SUSFS_REPO" "$susfs_commit" susfs "susfs ($susfs_ref)" || exit 1
 
   : "${SUSFS_MIN_VERSION:?SUSFS_MIN_VERSION must be resolved before applying SUSFS}"
   SUSFS_VERSION="$(sed -nE 's/^#define SUSFS_VERSION "v?([^"]+)"/\1/p' \
@@ -507,17 +503,18 @@ apply_susfs_full() {
   cp ./susfs/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch "${ksu_repo_dir}/"
   mkdir -p "${ksu_kernel_dir}/include/linux"
   cp ./susfs/kernel_patches/include/linux/* "${ksu_kernel_dir}/include/linux/"
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || exit 1
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     # FinaSU already implements the complete driver interface. The generic
     # 10-patch replaces its hooks and must never be applied to this driver.
     verify_finasu_susfs_inputs "$ksu_kernel_dir" susfs "$susfs_ref" "$susfs_commit"
   else
     patch_kernelsu_for_susfs "${ksu_repo_dir}" "${ksu_kernel_dir}"
   fi
-  if [[ "$KSU_TYPE" == BakaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == bakasu ]]; then
     patch_bakasu_susfs_runtime_compat "${ksu_kernel_dir}"
   fi
-  if [[ "$KSU_TYPE" != FinaSU* && ( "$KSU_TYPE" != SukiSU-Ultra-with-susfs* || "$KSU_TYPE" == *zeromount* ) ]]; then
+  if [[ "$ROOT_FLAVOR" != finasu && ( "$ROOT_FLAVOR" != sukisu || "$ENABLE_ZEROMOUNT" == 1 ) ]]; then
     patch_susfs_selinux_hide_compat "${ksu_kernel_dir}"
   fi
 

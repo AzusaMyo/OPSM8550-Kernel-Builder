@@ -5,6 +5,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/pins.sh
+. "${SCRIPT_DIR}/lib/pins.sh"
+# shellcheck source=lib/profile-data.sh
+. "${SCRIPT_DIR}/lib/profile-data.sh"
 # shellcheck source=lib/git-helpers.sh
 . "${SCRIPT_DIR}/lib/git-helpers.sh"
 # shellcheck source=lib/anykernel-helpers.sh
@@ -36,6 +40,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${ANYKERNEL_REPO:?}"
 : "${ANYKERNEL_COMMIT:?}"
 
+parse_ksu_capabilities "$KSU_TYPE"
+
 SUPPORTED_ANDROID_VERSIONS="${SUPPORTED_ANDROID_VERSIONS:-}"
 ANDROID_BATCH_BUILD="${ANDROID_BATCH_BUILD:-0}"
 ANDROID_VARIANT="$(android_build_variant "$ANDROID_BATCH_BUILD" "$SUPPORTED_ANDROID_VERSIONS")"
@@ -65,11 +71,11 @@ GITHUB_SERVER_URL="${GITHUB_SERVER_URL:-https://github.com}"
 GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-local/OPSM8550-Kernel-Builder}"
 GITHUB_RUN_ID="${GITHUB_RUN_ID:-local}"
 GITHUB_SHA="${GITHUB_SHA:-local}"
-MAGISK_TOOLS_VERSION="${MAGISK_TOOLS_VERSION:-31.1}"
-MAGISK_APK_URL="${MAGISK_APK_URL:-https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk}"
-MAGISK_APK_SHA256="${MAGISK_APK_SHA256:-89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7}"
-MAGISKBOOT_ARM64_SHA256="${MAGISKBOOT_ARM64_SHA256:-97e9ec75731103d31c9e1effca7a50c6444309ce8f78c2ec27e9fe721da4bb54}"
-MAGISK_BUSYBOX_ARM64_SHA256="${MAGISK_BUSYBOX_ARM64_SHA256:-4d60ab3f5a59ebb2ca863f2f514e6924401b581e9b64f602665c008177626651}"
+MAGISK_TOOLS_VERSION="${MAGISK_TOOLS_VERSION:-$MAGISK_PIN_VERSION}"
+MAGISK_APK_URL="${MAGISK_APK_URL:-$MAGISK_PIN_APK_URL}"
+MAGISK_APK_SHA256="${MAGISK_APK_SHA256:-$MAGISK_PIN_APK_SHA256}"
+MAGISKBOOT_ARM64_SHA256="${MAGISKBOOT_ARM64_SHA256:-$MAGISK_PIN_MAGISKBOOT_ARM64_SHA256}"
+MAGISK_BUSYBOX_ARM64_SHA256="${MAGISK_BUSYBOX_ARM64_SHA256:-$MAGISK_PIN_BUSYBOX_ARM64_SHA256}"
 MAGISK_APK_PATH="${MAGISK_APK_PATH:-}"
 
 SHORT_KERNEL_COMMIT="${KERNEL_COMMIT:0:12}"
@@ -80,9 +86,9 @@ fi
 ASSET_DIR="${GITHUB_WORKSPACE:-$(pwd)}/release-assets"
 KPM_ENABLED=false
 FINASU_HOOK_BACKEND=""
-if [[ "$KSU_TYPE" == FinaSU* ]]; then
+if [[ "$ROOT_FLAVOR" == finasu ]]; then
   FINASU_HOOK_BACKEND=tracepoint
-  [[ "$KSU_TYPE" != *susfs* ]] || FINASU_HOOK_BACKEND=susfs-inline
+  [[ "$ENABLE_SUSFS" != 1 ]] || FINASU_HOOK_BACKEND=susfs-inline
   if [[ "$KSU_COMMIT" != "$FINASU_COMMIT" ]]; then
     echo "::error::FinaSU packaging requires the paired $FINASU_RELEASE source commit."
     exit 1
@@ -90,7 +96,7 @@ if [[ "$KSU_TYPE" == FinaSU* ]]; then
   verify_finasu_manager_binary "${SOC}/out/arch/arm64/boot/Image" "${SOC}/finasu-manager-proof.txt"
   verify_finasu_preinit_binary "$SOC" "${SOC}/finasu-preinit-proof.txt" "${SOC}/out/arch/arm64/boot/Image"
 fi
-if [[ "$KSU_TYPE" == *KPM* ]]; then
+if [[ "$ENABLE_KPM" == 1 ]]; then
   KPM_ENABLED=true
   verify_kpm_image_patch "${SOC}/out/arch/arm64/boot/Image" "${SOC}/kpm-image-proof.txt"
 fi
@@ -107,26 +113,28 @@ fi
 if [[ -d AnyKernel3/.git ]]; then
   echo "[+] Reusing cached AnyKernel3 checkout."
   sanitize_cached_anykernel_checkout AnyKernel3
-  (
-    cd AnyKernel3
-    git remote set-url origin "$ANYKERNEL_REPO"
-    git_fetch_retry . --depth=1 --no-tags origin "$ANYKERNEL_COMMIT"
-    git checkout -q --force --detach FETCH_HEAD
-    git reset --hard -q "$ANYKERNEL_COMMIT"
-    git clean -qfdx
-  )
+  if [[ "$(git -C AnyKernel3 rev-parse HEAD 2>/dev/null || true)" != "$ANYKERNEL_COMMIT" ]]; then
+    (
+      cd AnyKernel3
+      git remote set-url origin "$ANYKERNEL_REPO"
+      git_fetch_retry . --depth=1 --no-tags origin "$ANYKERNEL_COMMIT"
+      git checkout -q --force --detach FETCH_HEAD
+      git reset --hard -q "$ANYKERNEL_COMMIT"
+      git clean -qfdx
+    )
+  fi
 else
-  rm -rf AnyKernel3
-  git init -q AnyKernel3
-  git -C AnyKernel3 remote add origin "$ANYKERNEL_REPO"
-  git_fetch_retry AnyKernel3 --depth=1 --no-tags origin "$ANYKERNEL_COMMIT"
-  git -C AnyKernel3 checkout -q --detach FETCH_HEAD
+  git_checkout_pinned_commit "$ANYKERNEL_REPO" "$ANYKERNEL_COMMIT" AnyKernel3 "AnyKernel3"
 fi
 
 test "$(git -C AnyKernel3 rev-parse HEAD)" = "$ANYKERNEL_COMMIT"
 
-ANYKERNEL_SCRIPT="AnyKernel3/anykernel.sh"
-ANYKERNEL_UPDATE_BINARY="AnyKernel3/META-INF/com/google/android/update-binary"
+ANYKERNEL_STAGE="$(mktemp -d "${RUNNER_TEMP:-/tmp}/anykernel-stage.XXXXXX")"
+trap 'rm -rf "$ANYKERNEL_STAGE"' EXIT
+tar -C AnyKernel3 --exclude=.git --exclude=.github -cf - . | tar -C "$ANYKERNEL_STAGE" -xf -
+
+ANYKERNEL_SCRIPT="${ANYKERNEL_STAGE}/anykernel.sh"
+ANYKERNEL_UPDATE_BINARY="${ANYKERNEL_STAGE}/META-INF/com/google/android/update-binary"
 ANYKERNEL_TEMPLATE="${SCRIPT_DIR}/templates/anykernel.sh"
 ANYKERNEL_BUSYBOX_ABI="arm"
 ANYKERNEL_BUSYBOX_SHA256=""
@@ -142,11 +150,11 @@ add_anykernel_devicecheck_diagnostics "$ANYKERNEL_UPDATE_BINARY"
 patch_anykernel_app_flash_staging "$ANYKERNEL_UPDATE_BINARY"
 patch_anykernel_slot_detection \
   "$ANYKERNEL_UPDATE_BINARY" \
-  "AnyKernel3/tools/ak3-core.sh" \
+  "${ANYKERNEL_STAGE}/tools/ak3-core.sh" \
   "${SCRIPT_DIR}/templates/detect-slot.sh"
 
 if [[ "$KPM_ENABLED" == true || "$SOC" == sm8650 ]]; then
-  MAGISK_BUSYBOX_DESTINATION="AnyKernel3/tools/busybox"
+  MAGISK_BUSYBOX_DESTINATION="${ANYKERNEL_STAGE}/tools/busybox"
   if [[ "$KPM_ENABLED" == true ]]; then
     KSU_CHECKOUT_NAME="$(basename "${KSU_REPO%.git}")"
     KSU_ARM64_BUSYBOX="${SOC}/${KSU_CHECKOUT_NAME}/userspace/ksud/bin/aarch64/busybox"
@@ -162,16 +170,16 @@ if [[ "$KPM_ENABLED" == true || "$SOC" == sm8650 ]]; then
     "$MAGISK_APK_URL" \
     "$MAGISK_APK_SHA256" \
     "$MAGISKBOOT_ARM64_SHA256" \
-    "AnyKernel3/tools/magiskboot" \
+    "${ANYKERNEL_STAGE}/tools/magiskboot" \
     "$MAGISK_APK_PATH" \
     "$MAGISK_BUSYBOX_DESTINATION" \
     "$MAGISK_BUSYBOX_ARM64_SHA256"
-  prepare_anykernel_arm64_toolset "AnyKernel3/tools"
+  prepare_anykernel_arm64_toolset "${ANYKERNEL_STAGE}/tools"
   ANYKERNEL_BUSYBOX_ABI="arm64"
   ARM64_TOOLSET_REQUIRED=true
 fi
-ANYKERNEL_BUSYBOX_SHA256="$(sha256sum AnyKernel3/tools/busybox | awk '{print $1}')"
-ANYKERNEL_MAGISKBOOT_SHA256="$(sha256sum AnyKernel3/tools/magiskboot | awk '{print $1}')"
+ANYKERNEL_BUSYBOX_SHA256="$(sha256sum "${ANYKERNEL_STAGE}/tools/busybox" | awk '{print $1}')"
+ANYKERNEL_MAGISKBOOT_SHA256="$(sha256sum "${ANYKERNEL_STAGE}/tools/magiskboot" | awk '{print $1}')"
 add_anykernel_preflight_diagnostics \
   "$ANYKERNEL_UPDATE_BINARY" \
   "$ANYKERNEL_BUSYBOX_ABI" \
@@ -207,11 +215,11 @@ jq -n \
   --arg ksu_commit "$KSU_COMMIT" \
   --arg ksu_uapi_version "$KSU_UAPI_VERSION" \
   --arg ksu_uapi_patch_sha256 "$KSU_UAPI_PATCH_SHA256" \
-  --arg manager_certificate_sha256 "$([[ "$KSU_TYPE" == FinaSU* ]] && echo "$FINASU_MANAGER_CERT_SHA256" || true)" \
-  --arg manager_release "$([[ "$KSU_TYPE" == FinaSU* ]] && echo "$FINASU_RELEASE" || true)" \
-  --arg manager_apk_url "$([[ "$KSU_TYPE" == FinaSU* ]] && echo "$FINASU_MANAGER_URL" || true)" \
-  --arg manager_apk_sha256 "$([[ "$KSU_TYPE" == FinaSU* ]] && echo "$FINASU_MANAGER_APK_SHA256" || true)" \
-  --arg finasu_compat_patch_sha256 "$([[ "$KSU_TYPE" == FinaSU* ]] && sha256sum "${SCRIPT_DIR}/patches/finasu-netisolate-stack.patch" | awk '{print $1}' || true)" \
+  --arg manager_certificate_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_MANAGER_CERT_SHA256" || true)" \
+  --arg manager_release "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_RELEASE" || true)" \
+  --arg manager_apk_url "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_MANAGER_URL" || true)" \
+  --arg manager_apk_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_MANAGER_APK_SHA256" || true)" \
+  --arg finasu_compat_patch_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && sha256sum "${SCRIPT_DIR}/patches/finasu-netisolate-stack.patch" | awk '{print $1}' || true)" \
   --arg finasu_hook_backend "$FINASU_HOOK_BACKEND" \
   --arg susfs_ref "$SUSFS_REF" \
   --arg susfs_commit "$SUSFS_COMMIT" \
@@ -286,11 +294,11 @@ jq -n \
     built_at_utc: $built_at
   }' > "$ASSET_DIR/build-info.json"
 
-cp "$ASSET_DIR/build-info.json" AnyKernel3/build-info.json
-cp "${SOC}/out/arch/arm64/boot/Image" AnyKernel3/Image
+cp "$ASSET_DIR/build-info.json" "${ANYKERNEL_STAGE}/build-info.json"
+cp "${SOC}/out/arch/arm64/boot/Image" "${ANYKERNEL_STAGE}/Image"
 
 (
-  cd AnyKernel3
+  cd "$ANYKERNEL_STAGE"
   zip -r9 "${ASSET_DIR}/${ZIP_NAME}.zip" . -x .git/\* .github/\*
 )
 zip -T "$ASSET_DIR/${ZIP_NAME}.zip" >/dev/null
@@ -345,7 +353,7 @@ When ROM GKI module compatibility is enabled, protected-symbol enforcement is di
 See \`build-info.json\` and \`SHA256SUMS\` for provenance and integrity data.
 EOF_NOTES
 
-if [[ "$KSU_TYPE" == FinaSU* ]]; then
+if [[ "$ROOT_FLAVOR" == finasu ]]; then
   cat >> "$ASSET_DIR/release-notes.md" <<EOF_FINASU
 
 ## FinaSU manager pairing
@@ -353,9 +361,9 @@ if [[ "$KSU_TYPE" == FinaSU* ]]; then
 Install the matching official [$FINASU_MANAGER_APK]($FINASU_MANAGER_URL) for this $FINASU_RELEASE driver.
 Manager APK SHA-256: \`$FINASU_MANAGER_APK_SHA256\`.
 The manager APK contains ksud; updating the kernel alone does not update the installed manager or userspace daemon.
-The selected hook backend ($([[ "$KSU_TYPE" == *susfs* ]] && echo 'SUSFS Inline' || echo Tracepoint)) and embedded preinit runner are checked during this build.
+The selected hook backend ($([[ "$ENABLE_SUSFS" == 1 ]] && echo 'SUSFS Inline' || echo Tracepoint)) and embedded preinit runner are checked during this build.
 EOF_FINASU
-  if [[ "$KSU_TYPE" == *nomount* ]]; then
+  if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
     echo "NoMount API v$FINASU_NOMOUNT_API is built into this kernel. Select NoMount in the FinaSU Manager mounting settings to use it. ksud probes the built-in driver without loading another nomount.ko." >> "$ASSET_DIR/release-notes.md"
   fi
 fi

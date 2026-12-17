@@ -3,11 +3,78 @@
 # Post-patch/post-build verification helpers. Sourced, not executed.
 #
 
+_VERIFY_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_VERIFY_LIB_DIR}/profile-data.sh"
+fi
+
+_resolve_nm_tool() {
+  if [[ -n "${CLANG_ROOT:-}" ]]; then
+    if [[ ! -x "${CLANG_ROOT}/llvm-nm" ]]; then
+      echo "::error::AOSP Clang llvm-nm is missing at ${CLANG_ROOT}/llvm-nm." >&2
+      return 1
+    fi
+    printf '%s\n' "${CLANG_ROOT}/llvm-nm"
+  elif command -v llvm-nm >/dev/null 2>&1; then
+    command -v llvm-nm
+  else
+    command -v nm
+  fi
+}
+
+_verify_feature_binary_presence() {
+  local object_file="$1"
+  local symbol_re="$2"
+  local string_re="$3"
+  local vmlinux_re="$4"
+  local missing_msg="$5"
+  local proof_file="$6"
+  local header_block="$7"
+  local include_system_map="${8:-1}"
+  local include_vmlinux="${9:-1}"
+  local nm_tool=""
+  local obj_syms="" obj_strs="" sysmap_hits="" vmlinux_hits=""
+
+  if [[ -f "$object_file" ]]; then
+    nm_tool="$(_resolve_nm_tool)" || exit 1
+    obj_syms="$("$nm_tool" --defined-only "$object_file" 2>/dev/null | grep -m 20 -E "$symbol_re" || true)"
+    obj_strs="$(strings "$object_file" | grep -m 20 -E "$string_re" || true)"
+  fi
+
+  if [[ -f out/System.map ]]; then
+    sysmap_hits="$(grep -m 20 -E "$symbol_re" out/System.map || true)"
+  fi
+
+  if [[ -f out/vmlinux ]]; then
+    vmlinux_hits="$(strings out/vmlinux | grep -m 20 -E "$vmlinux_re" || true)"
+  fi
+
+  if [[ -z "$obj_syms" && -z "$obj_strs" && -z "$sysmap_hits" && -z "$vmlinux_hits" ]]; then
+    echo "$missing_msg"
+    exit 1
+  fi
+
+  {
+    printf '%s\n' "$header_block"
+    [[ -z "$obj_syms" ]] || printf '%s\n' "$obj_syms"
+    [[ -z "$obj_strs" ]] || printf '%s\n' "$obj_strs"
+    if [[ "$include_system_map" == 1 && -n "$sysmap_hits" ]]; then
+      printf '%s\n' "$sysmap_hits"
+    fi
+    if [[ "$include_vmlinux" == 1 && -n "$vmlinux_hits" ]]; then
+      printf '%s\n' "$vmlinux_hits"
+    fi
+  } | tee "$proof_file"
+}
+
 verify_kpm_source_integration() {
   local ksu_kernel_dir="$1"
   local kpm_object
 
-  if [[ "$KSU_TYPE" == *KPM && "$KSU_TYPE" != *zeromount* ]]; then
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+
+  if [[ "$ENABLE_KPM" == 1 && "$ENABLE_ZEROMOUNT" != 1 ]]; then
     local wiring="$ksu_kernel_dir/Kbuild"
     local resolver="$ksu_kernel_dir/infra/symbol_resolver.c"
     if [[ -f "$ksu_kernel_dir/ksu.c" ]]; then
@@ -76,12 +143,15 @@ verify_kpm_source_integration() {
 }
 
 verify_kpm_binary_presence() {
-  local symbol_hits=0
   local object_file="out/${KSU_DRIVER_DIR:?}/kernelsu/kpm/kpm.o"
   local resolver_object="out/${KSU_DRIVER_DIR}/kernelsu/infra/symbol_resolver.o"
   local llvm_nm="${CLANG_ROOT:?}/llvm-nm"
+  local resolver_syms="" object_hits="" sysmap_hits="" vmlinux_hits=""
+  local kpm_symbol_re='sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)'
 
-  if [[ "$KSU_TYPE" == *KPM && "$KSU_TYPE" != *zeromount* ]]; then
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+
+  if [[ "$ENABLE_KPM" == 1 && "$ENABLE_ZEROMOUNT" != 1 ]]; then
     local compiled_symbols
     object_file="out/${KSU_DRIVER_DIR}/kernelsu/extension/kpm/kpm.o"
     if [[ -f "$KSU_KERNEL_DIR/ksu.c" ]]; then
@@ -107,23 +177,26 @@ verify_kpm_binary_presence() {
     exit 1
   fi
 
-  if [[ ! -f "$resolver_object" ]] || \
-     ! "$llvm_nm" --defined-only "$resolver_object" 2>/dev/null | \
-       grep -E '[[:space:]][Tt][[:space:]]+find_kernel_symbol_exact([.$][^[:space:]]*)?$' >/dev/null; then
+  if [[ -f "$resolver_object" ]]; then
+    resolver_syms="$("$llvm_nm" --defined-only "$resolver_object" 2>/dev/null \
+      | grep -m 20 -E 'find_kernel_symbol_exact([.$][^[:space:]]*)?$' || true)"
+  fi
+  if [[ -z "$resolver_syms" ]] || \
+     ! grep -Eq '[[:space:]][Tt][[:space:]]+find_kernel_symbol_exact([.$][^[:space:]]*)?$' <<< "$resolver_syms"; then
     echo "::error::CONFIG_KPM=y, but compiled symbol_resolver.o does not define find_kernel_symbol_exact according to llvm-nm."
     exit 1
   fi
 
   if [[ -f "$object_file" ]]; then
-    nm "$object_file" | grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' && symbol_hits=1 || true
+    object_hits="$("$llvm_nm" --defined-only "$object_file" 2>/dev/null | grep -m 20 -E "$kpm_symbol_re" || true)"
   fi
   if [[ -f out/System.map ]]; then
-    grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' out/System.map && symbol_hits=1 || true
+    sysmap_hits="$(grep -m 20 -E "$kpm_symbol_re" out/System.map || true)"
   fi
   if [[ -f out/vmlinux ]]; then
-    nm out/vmlinux | grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' && symbol_hits=1 || true
+    vmlinux_hits="$("$llvm_nm" --defined-only out/vmlinux 2>/dev/null | grep -m 20 -E "$kpm_symbol_re" || true)"
   fi
-  if [[ "$symbol_hits" -eq 0 ]]; then
+  if [[ -z "$object_hits" && -z "$sysmap_hits" && -z "$vmlinux_hits" ]]; then
     echo "::error::CONFIG_KPM=y, but no SukiSU KPM signature was found in the final kernel artifacts."
     exit 1
   fi
@@ -134,17 +207,10 @@ verify_kpm_binary_presence() {
     echo "sukisu_commit=${KSU_COMMIT}"
     echo "resolver_object=${resolver_object}"
     echo "resolver_nm=${llvm_nm}"
-    "$llvm_nm" --defined-only "$resolver_object" 2>/dev/null | \
-      grep -E 'find_kernel_symbol_exact([.$][^[:space:]]*)?$' | head -n 20 || true
-    if [[ -f "$object_file" ]]; then
-      nm "$object_file" | grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' | head -n 20 || true
-    fi
-    if [[ -f out/System.map ]]; then
-      grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' out/System.map | head -n 20 || true
-    fi
-    if [[ -f out/vmlinux ]]; then
-      nm out/vmlinux | grep -E 'sukisu_(handle_kpm|kpm_load_module_path|kpm_unload_module)' | head -n 20 || true
-    fi
+    printf '%s\n' "$resolver_syms"
+    [[ -z "$object_hits" ]] || printf '%s\n' "$object_hits"
+    [[ -z "$sysmap_hits" ]] || printf '%s\n' "$sysmap_hits"
+    [[ -z "$vmlinux_hits" ]] || printf '%s\n' "$vmlinux_hits"
   } | tee kpm-proof.txt
 }
 
@@ -152,6 +218,8 @@ verify_susfs_source_integration() {
   local ksu_kernel_dir="$1"
   local runtime_file="${ksu_kernel_dir}/runtime/ksud_integration.c"
   local symbol
+
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
 
   test -f fs/susfs.c || {
     echo "::error::fs/susfs.c is missing after applying susfs patches."
@@ -202,14 +270,14 @@ verify_susfs_source_integration() {
     }
   fi
 
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     sh "$ksu_kernel_dir/tools/check_susfs_inline.sh" . || return 1
     for symbol in fake_status fake_status_initialize_key initialize_fake_status ksu_selinux_hide_running my_write_context my_write_access my_setprocattr; do
       grep -q "$symbol" "$ksu_kernel_dir/feature/selinux_hide.c" || return 1
     done
   fi
 
-  if [[ "$KSU_TYPE" == BakaSU* ]]; then
+  if [[ "$ROOT_FLAVOR" == bakasu ]]; then
     test -f "$runtime_file" || {
       echo "::error::BakaSU runtime file is missing at ${runtime_file}"
       exit 1
@@ -261,49 +329,28 @@ verify_susfs_source_integration() {
 }
 
 verify_susfs_binary_presence() {
-  local symbol_hits=0
-  local string_hits=0
-
-  if [[ -f out/fs/susfs.o ]]; then
-    nm out/fs/susfs.o | grep -E 'susfs_(init|show_version|get_enabled_features)' && symbol_hits=1 || true
-    strings out/fs/susfs.o | grep -E 'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION' && string_hits=1 || true
-  fi
-
-  if [[ -f out/System.map ]]; then
-    grep -E 'susfs_(init|show_version|get_enabled_features)' out/System.map && symbol_hits=1 || true
-  fi
-
-  if [[ -f out/vmlinux ]]; then
-    strings out/vmlinux | grep -E 'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION|CONFIG_KSU_SUSFS_SUS_MOUNT' && string_hits=1 || true
-  fi
-
-  if [[ "$symbol_hits" -eq 0 && "$string_hits" -eq 0 ]]; then
-    echo "::error::susfs config flags were enabled, but no susfs signature was found in the final kernel artifacts."
-    exit 1
-  fi
-
-  {
-    echo "==== SUSFS BINARY PROOF ===="
-    echo "kernel_branch=${KERNEL_BRANCH}"
-    echo "kernel_commit=${KERNEL_COMMIT}"
-    echo "modules_branch=${MODULES_BRANCH}"
-    echo "modules_commit=${MODULES_COMMIT}"
-    echo "ksu_commit=${KSU_COMMIT}"
-    echo "susfs_ref=${SUSFS_REF}"
-    echo "susfs_commit=${SUSFS_COMMIT}"
-    echo "susfs_version=${SUSFS_VERSION}"
-    echo "susfs_patch=${SUSFS_PATCH_FILE}"
-    if [[ -f out/fs/susfs.o ]]; then
-      nm out/fs/susfs.o | grep -E 'susfs_(init|show_version|get_enabled_features)' | head -n 20 || true
-      strings out/fs/susfs.o | grep -E 'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION' | head -n 20 || true
-    fi
-    if [[ -f out/System.map ]]; then
-      grep -E 'susfs_(init|show_version|get_enabled_features)' out/System.map | head -n 20 || true
-    fi
-    if [[ -f out/vmlinux ]]; then
-      strings out/vmlinux | grep -E 'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION|CONFIG_KSU_SUSFS_' | head -n 20 || true
-    fi
-  } | tee susfs-proof.txt
+  local header
+  header=$(
+    printf '%s\n' \
+      "==== SUSFS BINARY PROOF ====" \
+      "kernel_branch=${KERNEL_BRANCH}" \
+      "kernel_commit=${KERNEL_COMMIT}" \
+      "modules_branch=${MODULES_BRANCH}" \
+      "modules_commit=${MODULES_COMMIT}" \
+      "ksu_commit=${KSU_COMMIT}" \
+      "susfs_ref=${SUSFS_REF}" \
+      "susfs_commit=${SUSFS_COMMIT}" \
+      "susfs_version=${SUSFS_VERSION}" \
+      "susfs_patch=${SUSFS_PATCH_FILE}"
+  )
+  _verify_feature_binary_presence \
+    out/fs/susfs.o \
+    'susfs_(init|show_version|get_enabled_features)' \
+    'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION' \
+    'susfs is initialized! version:|CMD_SUSFS_SHOW_VERSION|CONFIG_KSU_SUSFS_' \
+    "::error::susfs config flags were enabled, but no susfs signature was found in the final kernel artifacts." \
+    susfs-proof.txt \
+    "$header"
 }
 
 # A partial Kbuild succeeds with unresolved hooks. Check for global definitions
@@ -316,7 +363,9 @@ verify_susfs_hook_linkage() {
   local provider_objects=(out/fs/susfs.o out/security/selinux/ss/services.o)
   local ksu_objects=()
 
-  if [[ "$KSU_TYPE" == FinaSU* ]]; then
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+
+  if [[ "$ROOT_FLAVOR" == finasu ]]; then
     caller_objects+=(out/fs/open.o out/fs/read_write.o out/fs/stat.o out/fs/namespace.o
       out/kernel/reboot.o out/kernel/sys.o "out/$KSU_DRIVER_DIR/input/input.o")
     provider_objects+=("${caller_objects[@]}")
@@ -417,75 +466,44 @@ verify_zeromount_source_integration() {
 }
 
 verify_zeromount_binary_presence() {
-  local symbol_hits=0
-  local string_hits=0
-  local object_file="out/fs/zeromount.o"
-
-  if [[ -f "$object_file" ]]; then
-    nm "$object_file" | grep -E 'zeromount_(init|getname_hook|resolve_path)' && symbol_hits=1 || true
-    strings "$object_file" | grep -E 'ZeroMount:|zeromount' && string_hits=1 || true
-  fi
-  if [[ -f out/System.map ]]; then
-    grep -E 'zeromount_(init|getname_hook|resolve_path)' out/System.map && symbol_hits=1 || true
-  fi
-  if [[ -f out/vmlinux ]]; then
-    strings out/vmlinux | grep -E 'ZeroMount:|/dev/zeromount|zeromount' && string_hits=1 || true
-  fi
-  if [[ "$symbol_hits" -eq 0 && "$string_hits" -eq 0 ]]; then
-    echo "::error::CONFIG_ZEROMOUNT=y, but no ZeroMount signature was found in the kernel artifacts."
-    exit 1
-  fi
-
-  {
-    echo "==== ZEROMOUNT BINARY PROOF ===="
-    echo "kernel_commit=${KERNEL_COMMIT}"
-    echo "zeromount_commit=${ZEROMOUNT_COMMIT}"
-    echo "zeromount_gki_tag=${ZEROMOUNT_GKI_TAG}"
-    if [[ -f "$object_file" ]]; then
-      nm "$object_file" | grep -E 'zeromount_(init|getname_hook|resolve_path)' | head -n 20 || true
-      strings "$object_file" | grep -E 'ZeroMount:|zeromount' | head -n 20 || true
-    fi
-  } | tee zeromount-proof.txt
+  local header
+  header=$(
+    printf '%s\n' \
+      "==== ZEROMOUNT BINARY PROOF ====" \
+      "kernel_commit=${KERNEL_COMMIT}" \
+      "zeromount_commit=${ZEROMOUNT_COMMIT}" \
+      "zeromount_gki_tag=${ZEROMOUNT_GKI_TAG}"
+  )
+  _verify_feature_binary_presence \
+    out/fs/zeromount.o \
+    'zeromount_(init|getname_hook|resolve_path)' \
+    'ZeroMount:|zeromount' \
+    'ZeroMount:|/dev/zeromount|zeromount' \
+    "::error::CONFIG_ZEROMOUNT=y, but no ZeroMount signature was found in the kernel artifacts." \
+    zeromount-proof.txt \
+    "$header" \
+    0 \
+    0
 }
 
 verify_nomount_binary_presence() {
-  local symbol_hits=0
-  local string_hits=0
-  local object_file="out/${NOMOUNT_FS_DIR}/nomount/nomount.o"
-
-  if [[ -f "$object_file" ]]; then
-    nm "$object_file" | grep -E 'nomount_(init|key_instantiate|hijacked_lookup)' && symbol_hits=1 || true
-    strings "$object_file" | grep -E 'NoMount Path Redirection VFS Subsystem|NoMount: ' && string_hits=1 || true
-  fi
-
-  if [[ -f out/System.map ]]; then
-    grep -E 'nomount_(init|key_instantiate|hijacked_lookup)' out/System.map && symbol_hits=1 || true
-  fi
-  if [[ -f out/vmlinux ]]; then
-    strings out/vmlinux | grep -E 'NoMount Path Redirection VFS Subsystem|NoMount: ' && string_hits=1 || true
-  fi
-  if [[ "$symbol_hits" -eq 0 && "$string_hits" -eq 0 ]]; then
-    echo "::error::CONFIG_NOMOUNT=y, but no NoMount signature was found in the final kernel artifacts."
-    exit 1
-  fi
-
-  {
-    echo "==== NOMOUNT BINARY PROOF ===="
-    echo "kernel_commit=${KERNEL_COMMIT}"
-    echo "nomount_ref=${NOMOUNT_REF}"
-    echo "nomount_commit=${NOMOUNT_COMMIT}"
-    echo "nomount_version=${NOMOUNT_VERSION}"
-    if [[ -f "$object_file" ]]; then
-      nm "$object_file" | grep -E 'nomount_(init|key_instantiate|hijacked_lookup)' | head -n 20 || true
-      strings "$object_file" | grep -E 'NoMount Path Redirection VFS Subsystem|NoMount: ' | head -n 20 || true
-    fi
-    if [[ -f out/System.map ]]; then
-      grep -E 'nomount_(init|key_instantiate|hijacked_lookup)' out/System.map | head -n 20 || true
-    fi
-    if [[ -f out/vmlinux ]]; then
-      strings out/vmlinux | grep -E 'NoMount Path Redirection VFS Subsystem|NoMount: ' | head -n 20 || true
-    fi
-  } | tee nomount-proof.txt
+  local header
+  header=$(
+    printf '%s\n' \
+      "==== NOMOUNT BINARY PROOF ====" \
+      "kernel_commit=${KERNEL_COMMIT}" \
+      "nomount_ref=${NOMOUNT_REF}" \
+      "nomount_commit=${NOMOUNT_COMMIT}" \
+      "nomount_version=${NOMOUNT_VERSION}"
+  )
+  _verify_feature_binary_presence \
+    "out/${NOMOUNT_FS_DIR}/nomount/nomount.o" \
+    'nomount_(init|key_instantiate|hijacked_lookup)' \
+    'NoMount Path Redirection VFS Subsystem|NoMount: ' \
+    'NoMount Path Redirection VFS Subsystem|NoMount: ' \
+    "::error::CONFIG_NOMOUNT=y, but no NoMount signature was found in the final kernel artifacts." \
+    nomount-proof.txt \
+    "$header"
 }
 
 verify_bakasu_susfs_hook_mode() {

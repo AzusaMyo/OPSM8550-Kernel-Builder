@@ -27,31 +27,38 @@ Shell implementation used by the GitHub Actions workflows.
 
 ## Shared libraries
 
-- `lib/root-source.sh` maps root and NoMount presets to repositories, refs and fixed revisions.
-- `lib/profile-data.sh` contains pure profile, root, Clang, KPM, SUSFS, and Android
-  version mappings, including source-specific repository and modules-branch
-  overrides. It performs no network access and is covered by offline tests.
+- `config/pins.json` and `config/profiles.json` store the centralized upstream
+  commit pins, checksums, toolchain URLs, and supported device/source profiles.
+- `lib/pins.sh` loads `config/pins.json` once per shell process and computes
+  scoped cache keys for AOSP Clang and packaging tools.
+- `lib/root-source.sh` maps root capabilities and NoMount presets to
+  repositories, refs, and pinned revisions from `lib/pins.sh`.
+- `lib/profile-data.sh` reads `config/profiles.json` and exposes profile,
+  capability-flag (`parse_ksu_capabilities`), Clang, SUSFS, and Android version
+  mappings without network access.
 - `lib/git-helpers.sh` provides bounded five-attempt retries for upstream ref
-  lookup and fetches, with interactive credential prompts disabled in CI.
+  lookup and fetches, plus `git_checkout_pinned_commit` for verified detached
+  shallow checkouts with interactive credential prompts disabled in CI.
 - `lib/build-metadata.sh` validates Android batch flags and version labels so
   two branches sharing one commit still produce distinct artifacts and files.
 - `lib/anykernel-helpers.sh` applies and verifies device/version protection in
   AnyKernel3 properties.
-- `lib/kernel-helpers.sh` edits and verifies Kconfig values and source insertions,
-  and repairs the narrowly identified legacy `extract-cert` `key_pass` guard
-  regression without changing provider-aware implementations. It also keeps
-  module versioning while disabling unused-export trimming for external-driver
-  compatibility.
+- `lib/kernel-helpers.sh` edits and verifies Kconfig values (including rejecting
+  tristate `=m` when a symbol must stay disabled) and source insertions, and
+  repairs the narrowly identified legacy `extract-cert` `key_pass` guard
+  regression without changing provider-aware implementations.
 - `lib/ksu-setup.sh` checks out the selected KernelSU-compatible implementation
-  at the exact resolved commit and connects it to the kernel driver tree.
+  at the exact resolved commit from `lib/root-source.sh` and connects it to the
+  kernel driver tree.
 - `lib/ksu-uapi.sh` applies guarded UAPI 5/6 backports after SUSFS, preserving
   the pinned hook ABI while implementing the newer manager interfaces. The
   optional SukiSU preinit runner remains unavailable and is not advertised.
   Its extension-hub bridge exposes only config-backed KPM/SuSFS discovery and
   forwards KPM IO to the existing loader, retaining legacy ioctl support.
 - `lib/kpm-image.sh` injects a release-pinned or source-pinned SukiSU KernelPatch payload after
-  full compilation, inspects the result, and binds the packaging gate to its
-  Image SHA-256. Source/config validation alone cannot prove KPM is injected.
+  full compilation (reusing verified binaries from `KPM_CACHE_DIR` when available),
+  inspects the result, and binds the packaging gate to its Image SHA-256.
+  Source/config validation alone cannot prove KPM is injected.
 - `templates/anykernel.sh` provides the slot-aware OnePlus `boot` installer used
   in release ZIPs instead of AnyKernel3's example-device script.
 - `templates/detect-slot.sh` resolves only valid A/B slots from boot properties,
@@ -108,9 +115,18 @@ tag mismatches and upstream diffs. It performs no privileged or remote writes.
 `tests/android-batch-test.py` checks manual pins, per-branch resolution,
 cross-attempt selection and malformed packages with recomputed checksums.
 
-`tests/profile-data-test.sh` verifies all supported profile mappings and keeps
-the workflow dropdown synchronized with the mapping library. It also checks
-representative root, Clang, KPM, SUSFS, NoMount, and Android version decisions.
+`tests/profile-data-test.sh` verifies all supported profile mappings, root
+capability flags, Clang/SUSFS/Android mappings, resolver pins, and workflow
+option/caching synchronization.
+`tests/config-verify-test.sh` exercises Kconfig generation, ABI/module-compat
+guards, certificate host-tool repair, SUSFS hook linkage, and LTO-aware
+`llvm-nm` binary verification.
+`tests/integrations-compat-test.sh` exercises KernelSU routing,
+`git_checkout_pinned_commit`, SUSFS/ZeroMount/SELinux drift recovery, and
+NoMount source integration in both `fs/` and `common/fs/` layouts.
+`tests/anykernel-package-test.sh` validates the AnyKernel template, active-slot
+checks, clean temporary-stage packaging (preserving a clean `AnyKernel3` cache
+and skipping fetches on cache hits), and provenance manifests.
 FinaSU coverage checks the exact reviewed release pin, checkout routing, required
 driver/manager config, and exclusion of the existing SUSFS patch pipeline.
 Its upstream-health entries compile the driver on 5.10, 5.15, and 6.1 profiles.

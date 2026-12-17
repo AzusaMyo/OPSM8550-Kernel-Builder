@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # FinaSU release-manager identity. Sourced, not executed.
+_FINASU_MANAGER_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=finasu-release.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/finasu-release.sh"
+. "${_FINASU_MANAGER_LIB_DIR}/finasu-release.sh"
+if ! declare -F parse_ksu_capabilities >/dev/null 2>&1; then
+  # shellcheck source=profile-data.sh
+  . "${_FINASU_MANAGER_LIB_DIR}/profile-data.sh"
+fi
 
 configure_finasu_manager() {
-  [[ "$KSU_TYPE" == FinaSU* ]] || return 0
+  parse_ksu_capabilities "${KSU_TYPE:-None}" || return 1
+  [[ "$ROOT_FLAVOR" == finasu ]] || return 0
 
   # Mirror upstream's release workflow. Kbuild selects slot 2 as the trusted
   # FinaSU identity only when it is explicitly marked as a release key.

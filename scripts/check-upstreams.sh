@@ -7,6 +7,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/profile-data.sh
 . "${SCRIPT_DIR}/lib/profile-data.sh"
+# shellcheck source=lib/git-helpers.sh
+. "${SCRIPT_DIR}/lib/git-helpers.sh"
 
 TMP_DIR="$(mktemp -d)"
 LOCAL_SUMMARY=""
@@ -21,10 +23,17 @@ cleanup() {
 }
 trap cleanup EXIT
 STATUS=0
-COUNT=0
 PROFILES=()
 mapfile -t PROFILES < <(list_build_profiles)
 PROFILE_COUNT="${#PROFILES[@]}"
+MAX_JOBS="${CHECK_UPSTREAMS_JOBS:-6}"
+
+SHARED_NOMOUNT_COMMIT=""
+if SHARED_NOMOUNT_COMMIT="$(git_resolve_branch_commit "$NOMOUNT_PIN_REPO" "$NOMOUNT_PIN_REF" 2>/dev/null)"; then
+  echo "[*] Resolved shared NoMount ${NOMOUNT_PIN_REF}: ${SHARED_NOMOUNT_COMMIT:0:12}"
+else
+  SHARED_NOMOUNT_COMMIT=""
+fi
 
 {
   echo "### Upstream resolution"
@@ -33,26 +42,64 @@ PROFILE_COUNT="${#PROFILES[@]}"
   echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
 } >> "$GITHUB_STEP_SUMMARY"
 
-for profile in "${PROFILES[@]}"; do
-  COUNT=$((COUNT + 1))
-  env_file="${TMP_DIR}/env-${COUNT}"
-  output_file="${TMP_DIR}/output-${COUNT}"
-  resolver_summary="${TMP_DIR}/summary-${COUNT}"
+resolve_one_profile() {
+  local index="$1"
+  local profile="$2"
+  local env_file="${TMP_DIR}/env-${index}"
+  local output_file="${TMP_DIR}/output-${index}"
+  local resolver_summary="${TMP_DIR}/summary-${index}"
+  local log_file="${TMP_DIR}/log-${index}"
+  local status_file="${TMP_DIR}/status-${index}"
+
   : > "$env_file"
   : > "$output_file"
   : > "$resolver_summary"
 
-  echo "[${COUNT}/${PROFILE_COUNT}] Resolving ${profile}"
-  if INPUT_BUILD_PROFILE="$profile" \
-     INPUT_BRANCH_MODE="Use the recommended branch automatically" \
-     INPUT_KERNEL_BRANCH="" \
-     INPUT_CLANG_CHOICE="Recommended (auto-select based on branch)" \
-     INPUT_ROOT_SOLUTION="SukiSU Ultra + SUSFS + NoMount + KPM (experimental)" \
-     INPUT_BUILD_MODE="Patch/config validation only" \
-     GITHUB_ENV="$env_file" \
-     GITHUB_OUTPUT="$output_file" \
-     GITHUB_STEP_SUMMARY="$resolver_summary" \
-     bash "${SCRIPT_DIR}/resolve-profile.sh"; then
+  if (
+    if [[ -n "$SHARED_NOMOUNT_COMMIT" ]]; then
+      export PLANNED_NOMOUNT_COMMIT="$SHARED_NOMOUNT_COMMIT"
+    fi
+    INPUT_BUILD_PROFILE="$profile" \
+      INPUT_BRANCH_MODE="Use the recommended branch automatically" \
+      INPUT_KERNEL_BRANCH="" \
+      INPUT_CLANG_CHOICE="Recommended (auto-select based on branch)" \
+      INPUT_ROOT_SOLUTION="SukiSU Ultra + SUSFS + NoMount + KPM (experimental)" \
+      INPUT_BUILD_MODE="Patch/config validation only" \
+      GITHUB_ENV="$env_file" \
+      GITHUB_OUTPUT="$output_file" \
+      GITHUB_STEP_SUMMARY="$resolver_summary" \
+      bash "${SCRIPT_DIR}/resolve-profile.sh"
+  ) > "$log_file" 2>&1; then
+    echo 0 > "$status_file"
+  else
+    echo 1 > "$status_file"
+  fi
+}
+
+active_pids=()
+for idx in "${!PROFILES[@]}"; do
+  count=$((idx + 1))
+  resolve_one_profile "$count" "${PROFILES[$idx]}" &
+  active_pids+=("$!")
+  if (( ${#active_pids[@]} >= MAX_JOBS )); then
+    wait "${active_pids[0]}" || true
+    active_pids=("${active_pids[@]:1}")
+  fi
+done
+for pid in "${active_pids[@]}"; do
+  wait "$pid" || true
+done
+
+for idx in "${!PROFILES[@]}"; do
+  count=$((idx + 1))
+  profile="${PROFILES[$idx]}"
+  output_file="${TMP_DIR}/output-${count}"
+  log_file="${TMP_DIR}/log-${count}"
+  status_file="${TMP_DIR}/status-${count}"
+
+  echo "[${count}/${PROFILE_COUNT}] Resolving ${profile}"
+  cat "$log_file"
+  if [[ "$(cat "$status_file")" == 0 ]]; then
     profile_id="$(awk -F= '$1 == "profile_id" {print substr($0, index($0, "=") + 1)}' "$output_file")"
     branch="$(awk -F= '$1 == "kernel_branch" {print substr($0, index($0, "=") + 1)}' "$output_file")"
     modules_branch="$(awk -F= '$1 == "modules_branch" {print substr($0, index($0, "=") + 1)}' "$output_file")"

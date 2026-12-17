@@ -353,9 +353,9 @@ commit, which improves repeat-build cache hits.
 The workflow also:
 
 - clones kernel and modules repositories in parallel at exact commits
-- caches the pinned AOSP Clang toolchain and checks the cached packaging APK
-  against its pinned SHA-256 before reuse
-- restores a profile/branch/compiler-specific compressed ccache with a 2 GB default limit
+- installs distribution `clang`/`lld`/`llvm` only for validation mode and `gcc-aarch64-linux-gnu` only for ABI 2 KPM builds
+- caches the pinned AOSP Clang toolchain, pristine `AnyKernel3` checkout (packaged via an isolated staging directory without network fetches on cache hits), and verified Magisk/KPM packaging tools
+- restores a profile/branch/compiler-specific compressed ccache with a 2 GB default limit and a cross-root fallback prefix for faster variant switching
 - reports config, compile and total time, cache restore type, hit rate and size in the job summary
 - reclaims hosted runner SDKs only when the generated config and available
   space call for it. The runner reserves 12 GiB for objects and aims for
@@ -468,10 +468,11 @@ Pushes and pull requests run:
 
 `Check upstream health` runs every Monday and can also be started manually. It
 resolves exact commits for all fourteen profiles and runs its integration smoke
-tests grouped by profile. A separate advisory table compares FinaSU and SukiSU
-releases and the regular SUSFS pins for BakaSU, KernelSU-Next and SukiSU
-against upstream. Diverged branches require manual review. Lookup failures
-appear in the table and do not change the integration test result.
+tests grouped across all fourteen profiles. A separate advisory table compares
+FinaSU, SukiSU, KernelSU-Next, BakaSU, Magisk, KernelPatch, AnyKernel3,
+ZeroMount, actionlint, and SUSFS pins against upstream. Diverged branches
+require manual review. Lookup failures appear in the table and do not change
+the integration test result.
 
 Each group installs dependencies and fetches its
 kernel and modules commits once. Every integration gets a fresh checkout

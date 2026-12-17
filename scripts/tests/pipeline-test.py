@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -51,9 +52,17 @@ with tempfile.TemporaryDirectory() as temp:
     assert "80.0% (4/5" in summary and "1.5 MiB" in summary
     assert "hit rate" not in cache_summary("cache_miss 0")
 
+    mock("git", """
+if [ "$1" = ls-remote ]; then
+  printf '%s\\trefs/heads/gki-android14-5.15\\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  printf '%s\\trefs/heads/gki-android14-6.1\\n' 84b95fd9aa1e653a8a876ccfb7ef47cff4e47586
+else
+  exit 1
+fi""")
     mock("gh", r"""
 case "$2" in
   */FinaSU/releases/latest) echo v99.0.0 ;;
+  */Magisk/releases/latest) echo v31.1 ;;
   */releases/latest) exit 1 ;;
   */BakaSU/compare/*) echo "ahead 2 0" ;;
   */compare/*) echo "diverged 21 14" ;;
@@ -63,6 +72,10 @@ esac""")
     advisory = subprocess.check_output(["bash", scripts / "check-root-updates.sh"], env=env, text=True)
     assert "review release" in advisory and "lookup failed" in advisory
     assert "update available (+2)" in advisory and "diverged (+21 / -14)" in advisory
+    assert "| Magisk |" in advisory and "| current |" in advisory
+    assert "| SUSFS (gki-android14-5.15) |" in advisory and "update available (review manually)" in advisory
+    assert "| SUSFS (gki-android14-6.1) |" in advisory
+    mock("git", f'exec "{shutil.which("git")}" "$@"')
 
     mock("df", 'echo avail; echo "$((DISK * 1073741824))"')
     mock("free", 'echo "Mem: $((RAM * 1073741824))"; echo "Swap: $((SWAP * 1073741824))"')
@@ -101,13 +114,15 @@ case "$1 $2" in
   *) exit 2 ;;
 esac''')
 
-    def publish(mode, ok=True, **extra):
-        return run("publish-release.sh", root, ok, MODE=mode, **extra)
+    def publish(mode, ok=True, jobs="1", **extra):
+        return run("publish-release.sh", root, ok, MODE=mode, PUBLISH_UPLOAD_JOBS=jobs, **extra)
 
     assert "release create" in publish("create")
     trace = publish("retry")
     assert trace.count("release upload") == 5 and "release delete-asset kernel-build-123 old.zip" in trace
     assert "kernel-build-123 kernel.zip" not in trace and trace.rfind("release edit") > trace.rfind("release upload")
+    parallel_trace = publish("create", jobs="4")
+    assert parallel_trace.count("release upload") == 4 and "release edit" in parallel_trace
     trace = publish("fail", False)
     assert trace.count("release upload") == 3 and "release edit" not in trace
     assert "release upload" not in publish("published")

@@ -1,0 +1,225 @@
+{
+  "profiles": [
+    {
+      "name": "SM7550 | OnePlus Nord CE4 | development",
+      "profile_id": "sm7550-oneplus-nord-ce4-dev",
+      "soc": "sm7550",
+      "target_name": "OnePlus Nord CE4",
+      "device_codenames": "benz",
+      "device_names": "benz OP5D3FL1 CPH2613",
+      "kernel_source": "OnePlus-Nord-CE4-development",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_BENZ_DTB=y"
+    },
+    {
+      "name": "SM7550 | OnePlus Nord CE4 | crDroid (recommended for crDroid)",
+      "profile_id": "sm7550-oneplus-nord-ce4-crdroid",
+      "soc": "sm7550",
+      "target_name": "OnePlus Nord CE4",
+      "device_codenames": "benz",
+      "device_names": "benz OP5D3FL1 CPH2613",
+      "kernel_source": "crdroidandroid",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_BENZ_DTB=y"
+    },
+    {
+      "name": "SM8450 | OnePlus 10 Pro | OnePlus official",
+      "profile_id": "sm8450-oneplus10pro-official",
+      "recommended_kernel_branch": "oneplus/sm8450_b_16.0_oneplus_10_pro",
+      "soc": "sm8450",
+      "target_name": "OnePlus 10 Pro",
+      "device_codenames": "negroni",
+      "device_names": "negroni OP516EL1 OP516FL1",
+      "kernel_source": "OnePlusOSS",
+      "source_layout": "oneplus-official"
+    },
+    {
+      "name": "SM8450 | OnePlus 10T / Ace Pro | LineageOS community",
+      "profile_id": "sm8450-oneplus10t-lineage",
+      "soc": "sm8450",
+      "target_name": "OnePlus 10T / Ace Pro",
+      "device_codenames": "ovaltine",
+      "device_names": "ovaltine OP5551L1 OP5552L1",
+      "kernel_source": "lineage-ovaltine-dev",
+      "source_layout": "community-flat"
+    },
+    {
+      "name": "SM8550 | OnePlus 11 | OnePlus official",
+      "profile_id": "sm8550-oneplus11-official",
+      "recommended_kernel_branch": "oneplus/sm8550_b_16.0.0_oneplus_11",
+      "soc": "sm8550",
+      "target_name": "OnePlus 11",
+      "device_codenames": "salami",
+      "device_names": "salami OP591BL1 OP594DL1",
+      "kernel_source": "OnePlusOSS",
+      "source_layout": "oneplus-official"
+    },
+    {
+      "name": "SM8550 | OnePlus 11 | LunarisOS",
+      "profile_id": "sm8550-oneplus11-lunarisos",
+      "soc": "sm8550",
+      "target_name": "OnePlus 11",
+      "device_codenames": "salami",
+      "device_names": "salami OP591BL1 OP594DL1",
+      "kernel_source": "LunarisOS",
+      "source_layout": "community-flat",
+      "kernel_repo_override": "https://github.com/osm1019/kernel_oneplus_sm8550.git",
+      "modules_repo_override": "https://github.com/osm1019/android_kernel_oneplus_sm8550-modules.git",
+      "modules_branch_override": "los"
+    },
+    {
+      "name": "SM8550 | OnePlus 11 / 12R | LineageOS (recommended)",
+      "profile_id": "sm8550-oneplus11-12r-lineage",
+      "soc": "sm8550",
+      "target_name": "OnePlus 11 / 12R",
+      "device_codenames": "salami aston astonc",
+      "device_names": "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1",
+      "kernel_source": "LineageOS",
+      "source_layout": "community-flat"
+    },
+    {
+      "name": "SM8550 | OnePlus 11 / 12R | crDroid",
+      "profile_id": "sm8550-oneplus11-12r-crdroid",
+      "soc": "sm8550",
+      "target_name": "OnePlus 11 / 12R",
+      "device_codenames": "salami aston astonc",
+      "device_names": "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1",
+      "kernel_source": "crdroidandroid",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_SALAMI_DTB=y CONFIG_ASTON_DTB=y"
+    },
+    {
+      "name": "SM8550 | OnePlus 12R | OnePlus official",
+      "profile_id": "sm8550-oneplus12r-official",
+      "required_kernel_branch": "oneplus/sm8550_b_16.0.0_oneplus_12r",
+      "soc": "sm8550",
+      "target_name": "OnePlus 12R",
+      "device_codenames": "aston",
+      "device_names": "aston OP5D35L1",
+      "kernel_source": "OnePlusOSS",
+      "source_layout": "oneplus-official"
+    },
+    {
+      "name": "SM8550 | OnePlus 12R | development",
+      "profile_id": "sm8550-oneplus12r-dev",
+      "soc": "sm8550",
+      "target_name": "OnePlus 12R",
+      "device_codenames": "aston astonc",
+      "device_names": "aston OP5D35L1 astonc OP5CF9L1",
+      "kernel_source": "OnePlus12R-development",
+      "source_layout": "community-flat"
+    },
+    {
+      "name": "SM8550 | OnePlus 12R | Lunaris-AOSP",
+      "profile_id": "sm8550-oneplus12r-lunaris-aosp",
+      "required_kernel_branch": "lunaris-16.2",
+      "soc": "sm8550",
+      "target_name": "OnePlus 12R",
+      "device_codenames": "aston",
+      "device_names": "aston OP5D35L1",
+      "kernel_source": "gaurav-paul9",
+      "source_layout": "community-flat"
+    },
+    {
+      "name": "SM8650 | OnePlus 12 | OnePlus official",
+      "profile_id": "sm8650-oneplus12-official",
+      "recommended_kernel_branch": "oneplus/sm8650_b_16.0.0_oneplus12",
+      "soc": "sm8650",
+      "target_name": "OnePlus 12",
+      "device_codenames": "waffle",
+      "device_names": "waffle OP5929L1 OP595DL1",
+      "kernel_source": "OnePlusOSS",
+      "source_layout": "oneplus-official"
+    },
+    {
+      "name": "SM8650 | OnePlus 12 | LineageOS (recommended)",
+      "profile_id": "sm8650-oneplus12-lineage",
+      "soc": "sm8650",
+      "target_name": "OnePlus 12",
+      "device_codenames": "waffle",
+      "device_names": "waffle OP5929L1 OP595DL1",
+      "kernel_source": "LineageOS",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y"
+    },
+    {
+      "name": "SM8650 | OnePlus 12 | crDroid",
+      "profile_id": "sm8650-oneplus12-crdroid",
+      "soc": "sm8650",
+      "target_name": "OnePlus 12",
+      "device_codenames": "waffle",
+      "device_names": "waffle OP5929L1 OP595DL1",
+      "kernel_source": "crdroidandroid",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y"
+    }
+  ],
+  "socs": {
+    "sm7550": {
+      "upstream_soc": "sm8550",
+      "platform_slug": "7gen3",
+      "platform_name": "Snapdragon 7 Gen 3",
+      "build_configs": "vendor/kalama_GKI.config vendor/oplus/kalama_GKI.config vendor/debugfs.config",
+      "official_build_target": "kalama",
+      "official_gki_fragment": "arch/arm64/configs/vendor/kalama_GKI.config"
+    },
+    "sm8450": {
+      "upstream_soc": "sm8450",
+      "platform_slug": "8gen1",
+      "platform_name": "Snapdragon 8 Gen 1",
+      "build_configs": "vendor/waipio_GKI.config vendor/oplus/waipio_GKI.config vendor/debugfs.config",
+      "official_build_target": "waipio",
+      "official_gki_fragment": "arch/arm64/configs/vendor/waipio_GKI.config"
+    },
+    "sm8550": {
+      "upstream_soc": "sm8550",
+      "platform_slug": "8gen2",
+      "platform_name": "Snapdragon 8 Gen 2",
+      "build_configs": "vendor/kalama_GKI.config vendor/oplus/kalama_GKI.config vendor/debugfs.config",
+      "official_build_target": "kalama",
+      "official_gki_fragment": "arch/arm64/configs/vendor/kalama_GKI.config"
+    },
+    "sm8650": {
+      "upstream_soc": "sm8650",
+      "platform_slug": "8gen3",
+      "platform_name": "Snapdragon 8 Gen 3",
+      "build_configs": "vendor/pineapple_GKI.config vendor/oplus/pineapple_GKI.config",
+      "official_build_target": "pineapple",
+      "official_gki_fragment": "arch/arm64/configs/vendor/pineapple_GKI.config"
+    }
+  },
+  "sources": {
+    "OnePlusOSS": {
+      "name": "OnePlus official source",
+      "slug": "oneplus-official"
+    },
+    "LineageOS": {
+      "name": "LineageOS",
+      "slug": "lineageos"
+    },
+    "LunarisOS": {
+      "name": "LunarisOS (OnePlus 11)",
+      "slug": "lunarisos"
+    },
+    "gaurav-paul9": {
+      "name": "Lunaris-AOSP (OnePlus 12R)",
+      "slug": "lunaris-aosp"
+    },
+    "lineage-ovaltine-dev": {
+      "name": "LineageOS community (ovaltine)",
+      "slug": "lineage-community"
+    },
+    "crdroidandroid": {
+      "name": "crDroid",
+      "slug": "crdroid"
+    },
+    "OnePlus12R-development": {
+      "name": "OnePlus 12R development",
+      "slug": "oneplus12r-dev"
+    },
+    "OnePlus-Nord-CE4-development": {
+      "name": "OnePlus Nord CE4 development",
+      "slug": "oneplus-nord-ce4-dev"
+    }
+  }
+}

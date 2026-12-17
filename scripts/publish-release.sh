@@ -11,6 +11,7 @@ asset_dir="${1:-${GITHUB_WORKSPACE:?}/release-assets}"
 notes_file="$asset_dir/release-notes.md"
 release_tag="kernel-build-${GITHUB_RUN_ID}"
 tag_ref="refs/tags/$release_tag"
+upload_jobs="${PUBLISH_UPLOAD_JOBS:-4}"
 
 retry() {
   local attempt
@@ -54,13 +55,37 @@ if [[ "$(jq -r '.isDraft' <<< "$release")" == false ]]; then
   exit 0
 fi
 
+shopt -s nullglob
 declare -A staged_assets=()
 assets=("$asset_dir"/*.zip "$asset_dir"/Image-* "$asset_dir"/build-info-*.json "$asset_dir"/SHA256SUMS-*)
+(( ${#assets[@]} > 0 )) || {
+  echo "::error::No staged release assets found in $asset_dir."
+  exit 1
+}
+
 for asset in "${assets[@]}"; do
   test -s "$asset"
   staged_assets["${asset##*/}"]=1
-  retry timeout 240 gh release upload "$release_tag" "$asset" --clobber
 done
+
+if (( upload_jobs <= 1 )); then
+  for asset in "${assets[@]}"; do
+    retry timeout 240 gh release upload "$release_tag" "$asset" --clobber
+  done
+else
+  upload_pids=()
+  for asset in "${assets[@]}"; do
+    retry timeout 240 gh release upload "$release_tag" "$asset" --clobber &
+    upload_pids+=("$!")
+    if (( ${#upload_pids[@]} >= upload_jobs )); then
+      wait "${upload_pids[0]}"
+      upload_pids=("${upload_pids[@]:1}")
+    fi
+  done
+  for pid in "${upload_pids[@]}"; do
+    wait "$pid"
+  done
+fi
 
 while IFS= read -r previous_asset; do
   if [[ -n "$previous_asset" && -z "${staged_assets[$previous_asset]:-}" ]]; then
