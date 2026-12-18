@@ -64,134 +64,38 @@ resolve_build_profile() {
     <<< "$resolved_tsv"
 }
 
+# Index the menu and legacy aliases once. Capability checks run repeatedly
+# during integration, configuration, verification and packaging.
+declare -gA ROOT_TYPES=() ROOT_CAPABILITIES=()
+while IFS=$'\x1f' read -r _name _alias _type _flags; do
+  ROOT_TYPES["$_name"]="$_type"
+  if [[ -n "$_alias" ]]; then
+    ROOT_TYPES["$_alias"]="$_type"
+  fi
+  ROOT_CAPABILITIES["$_type"]="$_flags"
+done < <(jq -r '
+  def flag: if . then 1 else 0 end;
+  .root_solutions[] |
+  [.name, (.alias // ""), .type, .flavor, (.susfs|flag), (.nomount|flag),
+   (.zeromount|flag), (.kpm_abi|flag), (.kpm_abi // "")] | join("\u001f")
+' "$PROFILES_JSON")
+
 parse_ksu_capabilities() {
   local ksu_type="${1:-None}"
-
-  ENABLE_SUSFS=0
-  ENABLE_NOMOUNT=0
-  ENABLE_ZEROMOUNT=0
-  ENABLE_KPM=0
-  KPM_ABI_VERSION=""
-
-  case "$ksu_type" in
-    None)
-      ROOT_FLAVOR="none"
-      ;;
-    Official-KernelSU)
-      ROOT_FLAVOR="official"
-      ;;
-    KernelSU-Next)
-      ROOT_FLAVOR="ksun"
-      ;;
-    KernelSU-Next-with-susfs)
-      ROOT_FLAVOR="ksun"
-      ENABLE_SUSFS=1
-      ;;
-    KernelSU-Next-with-susfs-nomount)
-      ROOT_FLAVOR="ksun"
-      ENABLE_SUSFS=1
-      ENABLE_NOMOUNT=1
-      ;;
-    KernelSU-Next-with-susfs-zeromount)
-      ROOT_FLAVOR="ksun"
-      ENABLE_SUSFS=1
-      ENABLE_ZEROMOUNT=1
-      ;;
-    KowSU)
-      ROOT_FLAVOR="kowsu"
-      ;;
-    FinaSU)
-      ROOT_FLAVOR="finasu"
-      ;;
-    FinaSU-with-susfs)
-      ROOT_FLAVOR="finasu"
-      ENABLE_SUSFS=1
-      ;;
-    FinaSU-with-nomount)
-      ROOT_FLAVOR="finasu"
-      ENABLE_NOMOUNT=1
-      ;;
-    FinaSU-with-susfs-nomount)
-      ROOT_FLAVOR="finasu"
-      ENABLE_SUSFS=1
-      ENABLE_NOMOUNT=1
-      ;;
-    SukiSU-Ultra-with-KPM)
-      ROOT_FLAVOR="sukisu"
-      ENABLE_KPM=1
-      KPM_ABI_VERSION="2"
-      ;;
-    SukiSU-Ultra-with-susfs-KPM)
-      ROOT_FLAVOR="sukisu"
-      ENABLE_SUSFS=1
-      ENABLE_KPM=1
-      KPM_ABI_VERSION="2"
-      ;;
-    SukiSU-Ultra-with-susfs-nomount-KPM)
-      ROOT_FLAVOR="sukisu"
-      ENABLE_SUSFS=1
-      ENABLE_NOMOUNT=1
-      ENABLE_KPM=1
-      KPM_ABI_VERSION="2"
-      ;;
-    SukiSU-Ultra-with-susfs-zeromount-KPM)
-      ROOT_FLAVOR="sukisu"
-      ENABLE_SUSFS=1
-      ENABLE_ZEROMOUNT=1
-      ENABLE_KPM=1
-      KPM_ABI_VERSION="1"
-      ;;
-    BakaSU)
-      ROOT_FLAVOR="bakasu"
-      ;;
-    BakaSU-with-susfs)
-      ROOT_FLAVOR="bakasu"
-      ENABLE_SUSFS=1
-      ;;
-    BakaSU-with-susfs-nomount)
-      ROOT_FLAVOR="bakasu"
-      ENABLE_SUSFS=1
-      ENABLE_NOMOUNT=1
-      ;;
-    BakaSU-with-susfs-zeromount)
-      ROOT_FLAVOR="bakasu"
-      ENABLE_SUSFS=1
-      ENABLE_ZEROMOUNT=1
-      ;;
-    *)
-      echo "::error::Unsupported root type: $ksu_type" >&2
-      return 1
-      ;;
-  esac
+  if [[ -z "${ROOT_CAPABILITIES[$ksu_type]:-}" ]]; then
+    echo "::error::Unsupported root type: $ksu_type" >&2
+    return 1
+  fi
+  IFS=$'\x1f' read -r ROOT_FLAVOR ENABLE_SUSFS ENABLE_NOMOUNT ENABLE_ZEROMOUNT \
+    ENABLE_KPM KPM_ABI_VERSION <<< "${ROOT_CAPABILITIES[$ksu_type]}"
 }
 
 resolve_root_solution() {
-  case "$1" in
-    "No root changes") KSU_TYPE="None" ;;
-    "Official KernelSU") KSU_TYPE="Official-KernelSU" ;;
-    "KernelSU-Next") KSU_TYPE="KernelSU-Next" ;;
-    "KernelSU-Next + SUSFS") KSU_TYPE="KernelSU-Next-with-susfs" ;;
-    "KernelSU-Next + SUSFS + NoMount (experimental)") KSU_TYPE="KernelSU-Next-with-susfs-nomount" ;;
-    "KernelSU-Next + SUSFS + ZeroMount (experimental)") KSU_TYPE="KernelSU-Next-with-susfs-zeromount" ;;
-    "KowSU") KSU_TYPE="KowSU" ;;
-    "FinaSU (experimental)") KSU_TYPE="FinaSU" ;;
-    "FinaSU + SUSFS (experimental)") KSU_TYPE="FinaSU-with-susfs" ;;
-    "FinaSU + NoMount (experimental)") KSU_TYPE="FinaSU-with-nomount" ;;
-    "FinaSU + SUSFS + NoMount (experimental)") KSU_TYPE="FinaSU-with-susfs-nomount" ;;
-    "SukiSU Ultra + KPM (experimental)") KSU_TYPE="SukiSU-Ultra-with-KPM" ;;
-    "SukiSU Ultra + SUSFS + KPM (experimental)") KSU_TYPE="SukiSU-Ultra-with-susfs-KPM" ;;
-    "SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)") KSU_TYPE="SukiSU-Ultra-with-susfs-zeromount-KPM" ;;
-    "SukiSU Ultra + SUSFS + NoMount + KPM (experimental)") KSU_TYPE="SukiSU-Ultra-with-susfs-nomount-KPM" ;;
-    # Keep existing workflow_dispatch clients working after the upstream rename.
-    "BakaSU"|"ReSukiSU") KSU_TYPE="BakaSU" ;;
-    "BakaSU + SUSFS"|"ReSukiSU + susfs") KSU_TYPE="BakaSU-with-susfs" ;;
-    "BakaSU + SUSFS + ZeroMount (experimental)"|"ReSukiSU + SUSFS + ZeroMount (experimental)") KSU_TYPE="BakaSU-with-susfs-zeromount" ;;
-    "BakaSU + SUSFS + NoMount (experimental)"|"ReSukiSU + SUSFS + NoMount (experimental)") KSU_TYPE="BakaSU-with-susfs-nomount" ;;
-    *)
-      echo "::error::Unsupported root solution: $1"
-      return 1
-      ;;
-  esac
+  if [[ -z "$1" || -z "${ROOT_TYPES[$1]:-}" ]]; then
+    echo "::error::Unsupported root solution: $1"
+    return 1
+  fi
+  KSU_TYPE="${ROOT_TYPES[$1]}"
   parse_ksu_capabilities "$KSU_TYPE"
 }
 
@@ -298,15 +202,26 @@ kernelsu_next_zeromount_susfs_commit() {
 }
 
 infer_android_versions() {
-  local branch="$1"
-
-  case "$branch" in
-    lineage-24*|seventeen*|android17*|17.*) SUPPORTED_ANDROID_VERSIONS="17" ;;
-    lineage-19.1*|oneplus/*_s_12*|oneplus_*_s_12*) SUPPORTED_ANDROID_VERSIONS="12" ;;
-    lineage-20*|thirteen*|android13*|13.*|oneplus/*_t_13*|oneplus_*_t_13*) SUPPORTED_ANDROID_VERSIONS="13" ;;
-    lineage-21*|fourteen*|android14*|14.*|oneplus/*_u_14*|oneplus_*_u_14*) SUPPORTED_ANDROID_VERSIONS="14" ;;
-    lineage-22*|fifteen*|android15*|15.*|oneplus/*_v_15*|oneplus_*_v_15*) SUPPORTED_ANDROID_VERSIONS="15" ;;
-    16.0|lineage-23*|sixteen*|lunaris-16.2|android16*|16.*|oneplus/*_b_16*|oneplus_*_b_16*) SUPPORTED_ANDROID_VERSIONS="16" ;;
-    *) SUPPORTED_ANDROID_VERSIONS="" ;;
-  esac
+  local branch="$1" version
+  SUPPORTED_ANDROID_VERSIONS=""
+  # Recognize complete ROM branches. A GKI base like android14-6.1
+  # does not identify the Android version running on the device.
+  if [[ "$branch" =~ ^lineage-(19[.]1|2[0-4]([.][0-9]+)?)$ ]]; then
+    version="${BASH_REMATCH[1]}"
+    SUPPORTED_ANDROID_VERSIONS="$((${version%%.*} - 7))"
+  elif [[ "$branch" =~ ^(1[2-7])[.][0-9]+$ || "$branch" =~ ^android(1[2-7])(-qpr[0-9]+)?$ ]]; then
+    SUPPORTED_ANDROID_VERSIONS="${BASH_REMATCH[1]}"
+  elif [[ "$branch" =~ ^(thirteen|fourteen|fifteen|sixteen|seventeen)(-qpr[0-9]+)?$ ]]; then
+    case "${BASH_REMATCH[1]}" in
+      thirteen) SUPPORTED_ANDROID_VERSIONS=13 ;;
+      fourteen) SUPPORTED_ANDROID_VERSIONS=14 ;;
+      fifteen) SUPPORTED_ANDROID_VERSIONS=15 ;;
+      sixteen) SUPPORTED_ANDROID_VERSIONS=16 ;;
+      seventeen) SUPPORTED_ANDROID_VERSIONS=17 ;;
+    esac
+  elif [[ "$branch" == lunaris-16.2 ]]; then
+    SUPPORTED_ANDROID_VERSIONS=16
+  elif [[ "$branch" =~ ^oneplus[/_]sm[0-9]+_(s_12|t_13|u_14|v_15|b_16)([.][0-9]+){0,2}_oneplus_?[[:alnum:]_]+$ ]]; then
+    SUPPORTED_ANDROID_VERSIONS="${BASH_REMATCH[1]#*_}"
+  fi
 }

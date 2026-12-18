@@ -114,7 +114,8 @@ safely.
 
 - `Patch/config validation only` clones exact upstream revisions, applies the
   selected KernelSU/KPM/SUSFS/NoMount/ZeroMount integration, verifies the final
-  config, and smoke-compiles the affected KPM, SUSFS, VFS, proc, reboot,
+  config, and smoke-compiles the certificate host tool. Every explicit root
+  preset also compiles its driver, plus any affected KPM, SUSFS, VFS, proc, reboot,
   NoMount, and ZeroMount objects without spending time on a full kernel compile.
 - `Full build (artifact only)` builds and uploads a 14-day workflow artifact.
   This is the default and does not create a permanent GitHub Release.
@@ -199,7 +200,7 @@ in the root dropdown and install the matching official
 [`FinaSU_v2.0.6_33434-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.0.6/FinaSU_v2.0.6_33434-release.apk).
 Its SHA-256 is `7bdb0440d9b8cb01b915adc225c6eee0cf3f6d14545f090ac804bd2b4a2c8dad`.
 Install the matching Manager APK to update ksud to NoMount API v23.
-The source/APK pair is maintained in `scripts/lib/finasu-release.sh`.
+The source/APK pair is maintained in `scripts/config/pins.json`.
 
 All FinaSU presets enable the driver's KPROBES/EXT4 dependencies,
 `CONFIG_KALLSYMS_ALL`, dynamic manager support, installed UAPI headers, and the
@@ -352,11 +353,11 @@ commit, which improves repeat-build cache hits.
 
 The workflow also:
 
-- clones kernel and modules repositories in parallel at exact commits
+- checks out kernel and modules at exact commits in parallel with AOSP Clang preparation on full builds
 - installs distribution `clang`/`lld`/`llvm` only for validation mode and `gcc-aarch64-linux-gnu` only for ABI 2 KPM builds
 - caches the pinned AOSP Clang toolchain, pristine `AnyKernel3` checkout (packaged via an isolated staging directory without network fetches on cache hits), and verified Magisk/KPM packaging tools
 - restores a profile/branch/compiler-specific compressed ccache with a 2 GB default limit and a cross-root fallback prefix for faster variant switching
-- reports config, compile and total time, cache restore type, hit rate and size in the job summary
+- reports checkout, Clang preparation, ccache restore, config and compile times alongside cache settings, hit rate and size
 - reclaims hosted runner SDKs only when the generated config and available
   space call for it. The runner reserves 12 GiB for objects and aims for
   48 GiB of RAM plus swap with Full LTO, or 24 GiB otherwise. Existing swap
@@ -374,12 +375,44 @@ reuse a matching weekly snapshot for the same profile, branch, compiler,
 root and compatibility settings. If no weekly snapshot exists, an older
 snapshot can warm the cache. Concurrent cold builds can still race to save.
 
+### Optional Actions repository variables
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `KERNEL_CCACHE_LEVEL` | `6` | Compression level for new objects. Compare `1` or `3` on the same sources and runner type. |
+| `KERNEL_CCACHE_SIZE` | `2G` | Local ccache size limit. Larger caches also increase transfer and storage costs. |
+| `KERNEL_SHARE_SOURCES` | `false` | Set to `true` to fetch each branch once when building multiple root variants. |
+
+Source sharing adds one preparation job per shared branch. Each publishes
+Git object packs as a one-day artifact for the current attempt. Each build
+imports the packs into fresh repositories and checks out the planned commits.
+Missing packs and packs rejected by Git fall back to direct fetches.
+Compare end-to-end job times, including artifact transfers, before enabling
+this for routine builds. Single-root builds skip source sharing.
+
 ## Safe packaging and provenance
 
 Generated AnyKernel3 ZIPs enable `do.devicecheck=1` and contain only the
 device-specific codenames and stock board IDs assigned to the selected profile.
-Android version checking is also enabled when the selected branch identifies a
-known Android generation. The installer targets the current active `boot`
+Every ZIP requires one Android major version inferred from the complete ROM
+branch name. The build checks that version against the source lock before
+compilation and checks the branch again during packaging. A GKI base such as
+`android14-6.1` cannot establish which ROM is installed.
+
+Before touching boot, the installer checks the installed Android release and
+SDK level against the ZIP. Android 12 accepts API 31 or 32 (12L requires 32).
+Android 13 through 17 require APIs 33 through 37, respectively. A numeric
+point release such as `16.0.0` is accepted with the matching major and SDK.
+This check does not establish QPR, firmware, or vendor module compatibility.
+
+In recovery the installer reads the mounted system's `build.prop`. When
+running inside Android it also checks live system properties. Missing release
+or SDK information, conflicting versions, and unrecognized values abort the
+installation. If recovery cannot read the ROM, mount the active system
+partition before retrying. Recovery and vendor versions cannot substitute
+for the installed ROM version.
+
+The installer targets the current active `boot`
 partition by name, refuses to continue unless the resolved `boot_a`/`boot_b`
 path matches that slot, splits and rebuilds the boot image without unpacking
 its ramdisk, and replaces only the kernel Image. Slot detection uses the boot
@@ -421,6 +454,10 @@ Before publication, staging checks the SHA-256 list, reads every ZIP entry
 to verify CRCs and compares the embedded Image and manifest byte for byte
 with the standalone files. It checks the manifest against the planned device,
 Android version, branches, commits, compiler, root and compatibility settings.
+The plan also specifies the SUSFS, ZeroMount and AnyKernel3 revisions and
+whether KPM must be enabled. Staging checks the actual ZIP version property,
+the checker script and its invocation before installation. It rejects missing
+or mismatched fields.
 If an older package conflicts with a new plan, rebuild the entire matrix.
 
 The scheduled health check compares recommended profiles with the previous
@@ -449,10 +486,11 @@ holding the build runner indefinitely.
 All third-party GitHub Actions are pinned to full commit hashes. AOSP Clang
 archive URLs are pinned to exact Gitiles commits, and changing the downloader
 invalidates the toolchain cache.
-The downloader validates gzip integrity, archive extraction, and required tools
-before installing the toolchain. Truncated HTTP-success responses trigger a
-fresh download, with at most five attempts; partial extractions cannot become
-the cached toolchain.
+Both restored and downloaded toolchains must pass executable checks and
+match the pinned revision in `AndroidVersion.txt`. The workflow replaces
+invalid cache entries under a fresh key. It allows up to five download
+attempts with a ten-minute limit per transfer and a 25-minute total budget
+for compiler preparation. Only validated extractions enter the cache.
 
 ## Validation and upstream health
 
@@ -494,8 +532,8 @@ BakaSU ZeroMount also runs against the SM8550 crDroid source.
 - A successful build does not prove that a kernel is safe for every firmware,
   region, or boot stack of the listed device.
 - Community sources are not official OnePlus sources.
-- Manual or unusual branches may disable Android version checking when their
-  version cannot be inferred safely.
+- Unknown ROM branches support patch/config validation only. Select a recognized
+  branch for a flashable ZIP.
 - This pipeline builds the raw GKI `Image`; it does not rebuild every vendor
   module or replace device-specific firmware.
 - NoMount and ZeroMount modify VFS behavior and their upstreams label them

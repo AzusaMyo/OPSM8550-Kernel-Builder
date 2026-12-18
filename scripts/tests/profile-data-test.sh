@@ -25,6 +25,18 @@ ANYKERNEL_PACKAGE_SCRIPT="${SCRIPT_DIR}/../make-anykernel-zip.sh"
 RESOLVER_SCRIPT="${SCRIPT_DIR}/../resolve-profile.sh"
 GIT_HELPERS_SCRIPT="${SCRIPT_DIR}/../lib/git-helpers.sh"
 
+diff -u <(jq -r '.root_solutions[].name' "$PROFILES_JSON") \
+  <(sed -n '/^      root_solution:/,/^      build_mode:/s/^          - //p' "$WORKFLOW_FILE" | grep -v '(batch)') \
+  || fail "root solution menu differs from profiles.json"
+jq -e '
+  .root_solutions |
+  (length == (unique_by(.type) | length)) and
+  ([.[] | .name, (.alias // empty)] | length == (unique | length)) and
+  all(.[]; ([.susfs, .nomount, .zeromount] | all(. == null or type == "boolean")) and
+           (.kpm_abi == null or .kpm_abi == 1 or .kpm_abi == 2) and
+           (if .zeromount then .susfs and (.nomount | not) else true end))
+' "$PROFILES_JSON" >/dev/null || fail "invalid or duplicate root solution"
+
 for profile in "${profiles[@]}"; do
   grep -Fq -- "- ${profile}" "$WORKFLOW_FILE" \
     || fail "workflow is missing profile option: $profile"
@@ -320,6 +332,15 @@ assert_eq "15" "$SUPPORTED_ANDROID_VERSIONS" "OnePlus Android 15 detection"
 infer_android_versions sixteen-qpr2
 assert_eq "16" "$SUPPORTED_ANDROID_VERSIONS" "Android 16 development detection"
 
+while IFS= read -r branch; do
+  infer_android_versions "$branch"
+  [[ -n "$SUPPORTED_ANDROID_VERSIONS" ]] || fail "missing Android version for $branch"
+done < <(sed -n '/^      kernel_branch:/,/^      clang_choice:/s/^          - //p' "$WORKFLOW_FILE" | tr -d '"')
+for branch in lineage-240 lineage-23wrong 17.invalid android170 android14-6.1 sixteen-old seventeen2 oneplus/sm8550_b_160_oneplus11 main; do
+  infer_android_versions "$branch"
+  assert_eq "" "$SUPPORTED_ANDROID_VERSIONS" "ambiguous Android branch $branch"
+done
+
 RESOLVER_FIXTURE_DIR="$(mktemp -d)"
 trap 'rm -rf "$RESOLVER_FIXTURE_DIR"' EXIT
 
@@ -409,6 +430,23 @@ printf '%s\trefs/heads/%s\n' "$commit" "${@: -1}"
 EOF
 chmod +x "$RESOLVER_FIXTURE_DIR/bin/git"
 RESOLVER_REAL_GIT="$(command -v git)"
+
+for mode in "Full build (artifact only)" "Full build and publish release" "Patch/config validation only"; do
+  status=0
+  PATH="$RESOLVER_FIXTURE_DIR/bin:$PATH" RESOLVER_REAL_GIT="$RESOLVER_REAL_GIT" \
+    INPUT_BUILD_PROFILE='SM8550 | OnePlus 11 / 12R | LineageOS (recommended)' \
+    INPUT_BRANCH_MODE=manual INPUT_KERNEL_BRANCH=lineage-240 \
+    INPUT_ROOT_SOLUTION='No root changes' INPUT_BUILD_MODE="$mode" \
+    INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)' \
+    GITHUB_ENV=/dev/null GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
+    bash "$RESOLVER_SCRIPT" > "$RESOLVER_FIXTURE_DIR/log" || status=$?
+  grep -Fq 'Unknown Android version' "$RESOLVER_FIXTURE_DIR/log" || fail "missing unknown ROM diagnostic"
+  if [[ "$mode" == "Patch/config validation only" ]]; then
+    assert_eq 0 "$status" "allow unknown branch validation"
+  else
+    assert_eq 1 "$status" "block unversioned package"
+  fi
+done
 
 official_12r_branch=oneplus/sm8550_b_16.0.0_oneplus_12r
 : > "$RESOLVER_FIXTURE_DIR/env"

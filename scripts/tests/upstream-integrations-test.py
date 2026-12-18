@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that grouped smoke tests share shallow objects and isolate source edits."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -53,6 +54,8 @@ fi
         for label in ("kernel", "modules"):
             repo = work / label
             git("init", "-q", "-b", branch, str(repo))
+            git("-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "--allow-empty", "-qm", "parent")
             (repo / "tracked").write_text(f"pristine-{label}\n")
             git("-C", str(repo), "add", ".")
             git("-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -73,5 +76,32 @@ fi
         assert trace.read_text().splitlines() == ["smoke", "smoke"], result.stdout + result.stderr
         assert result.stderr.count(" -> FETCH_HEAD") == 2, result.stdout + result.stderr
         assert not list(work.glob("upstream-integrations.*"))
+
+        # Exercise the artifact path with real shallow packs and no shared worktree.
+        lock = dict(SOC="sm8550", SOURCE_LAYOUT="oneplus-official" if index else "community-flat",
+                    KERNEL_CLONE_DIR="sm8550-kernel" if index else "sm8550", MODULES_CLONE_DIR="sm8550-modules",
+                    KERNEL_BRANCH=branch, MODULES_BRANCH=branch)
+        for label, url in repositories.items():
+            lock[label.upper() + "_REPO"] = url
+            lock[label.upper() + "_COMMIT"] = subprocess.check_output(
+                ["git", "-C", str(work / label), "rev-parse", "HEAD"], text=True).strip()
+        env.update(lock, BUILD_MODE="Patch/config validation only", SOURCE_LOCK=json.dumps(lock),
+                   GITHUB_WORKSPACE=str(work))
+        subprocess.run(["bash", str(test_scripts / "pack-sources.sh")], cwd=work, env=env,
+                       check=True, capture_output=True)
+        packs = work / "source-packs"
+        for mode in ("shared", "corrupt"):
+            consumer = work / mode
+            consumer.mkdir()
+            if mode == "corrupt":
+                (packs / (lock["KERNEL_COMMIT"] + ".pack")).write_bytes(b"truncated")
+            env.update(SOURCE_PACK_DIR=str(packs), GITHUB_WORKSPACE=str(consumer))
+            result = subprocess.run(["bash", str(test_scripts / "prepare-build-inputs.sh")],
+                                    cwd=consumer, env=env, text=True, capture_output=True)
+            assert not result.returncode, result.stdout + result.stderr
+            assert result.stdout.count("Reused shared") == (2 if mode == "shared" else 1)
+            for tree, label in (("sm8550", "kernel"), ("sm8550-modules", "modules")):
+                assert (consumer / tree / "tracked").read_text().strip() == f"pristine-{label}"
+                assert subprocess.check_output(["git", "-C", str(consumer / tree), "rev-list", "--count", "HEAD"]) == b"1\n"
 
 print("PASS: shared shallow sources, independent integration checkouts, and continued validation after a failure")

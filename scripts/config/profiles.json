@@ -221,5 +221,26 @@
       "name": "OnePlus Nord CE4 development",
       "slug": "oneplus-nord-ce4-dev"
     }
-  }
+  },
+  "root_solutions": [
+    {"name": "No root changes", "type": "None", "flavor": "none"},
+    {"name": "Official KernelSU", "type": "Official-KernelSU", "flavor": "official"},
+    {"name": "KernelSU-Next", "type": "KernelSU-Next", "flavor": "ksun"},
+    {"name": "KernelSU-Next + SUSFS", "type": "KernelSU-Next-with-susfs", "flavor": "ksun", "susfs": true},
+    {"name": "KernelSU-Next + SUSFS + NoMount (experimental)", "type": "KernelSU-Next-with-susfs-nomount", "flavor": "ksun", "susfs": true, "nomount": true},
+    {"name": "KernelSU-Next + SUSFS + ZeroMount (experimental)", "type": "KernelSU-Next-with-susfs-zeromount", "flavor": "ksun", "susfs": true, "zeromount": true},
+    {"name": "KowSU", "type": "KowSU", "flavor": "kowsu"},
+    {"name": "FinaSU (experimental)", "type": "FinaSU", "flavor": "finasu"},
+    {"name": "FinaSU + SUSFS (experimental)", "type": "FinaSU-with-susfs", "flavor": "finasu", "susfs": true},
+    {"name": "FinaSU + NoMount (experimental)", "type": "FinaSU-with-nomount", "flavor": "finasu", "nomount": true},
+    {"name": "FinaSU + SUSFS + NoMount (experimental)", "type": "FinaSU-with-susfs-nomount", "flavor": "finasu", "susfs": true, "nomount": true},
+    {"name": "SukiSU Ultra + KPM (experimental)", "type": "SukiSU-Ultra-with-KPM", "flavor": "sukisu", "kpm_abi": 2},
+    {"name": "SukiSU Ultra + SUSFS + KPM (experimental)", "type": "SukiSU-Ultra-with-susfs-KPM", "flavor": "sukisu", "susfs": true, "kpm_abi": 2},
+    {"name": "SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)", "type": "SukiSU-Ultra-with-susfs-zeromount-KPM", "flavor": "sukisu", "susfs": true, "zeromount": true, "kpm_abi": 1},
+    {"name": "SukiSU Ultra + SUSFS + NoMount + KPM (experimental)", "type": "SukiSU-Ultra-with-susfs-nomount-KPM", "flavor": "sukisu", "susfs": true, "nomount": true, "kpm_abi": 2},
+    {"name": "BakaSU", "type": "BakaSU", "flavor": "bakasu", "alias": "ReSukiSU"},
+    {"name": "BakaSU + SUSFS", "type": "BakaSU-with-susfs", "flavor": "bakasu", "alias": "ReSukiSU + susfs", "susfs": true},
+    {"name": "BakaSU + SUSFS + ZeroMount (experimental)", "type": "BakaSU-with-susfs-zeromount", "flavor": "bakasu", "alias": "ReSukiSU + SUSFS + ZeroMount (experimental)", "susfs": true, "zeromount": true},
+    {"name": "BakaSU + SUSFS + NoMount (experimental)", "type": "BakaSU-with-susfs-nomount", "flavor": "bakasu", "alias": "ReSukiSU + SUSFS + NoMount (experimental)", "susfs": true, "nomount": true}
+  ]
 }

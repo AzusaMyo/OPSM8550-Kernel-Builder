@@ -88,27 +88,23 @@ split_boot() { printf '%s\n' split >> "$TEST_TRACE"; }
 flash_boot() { printf '%s\n' flash >> "$TEST_TRACE"; }
 EOF
 SLOT_TRACE="$ANYKERNEL_SLOT_FIXTURE_DIR/trace"
-(
+test_slot_target() (
   cd "$ANYKERNEL_SLOT_FIXTURE_DIR"
-  TEST_RESOLVED_SLOT=_a \
-    TEST_RESOLVED_BLOCK=/dev/block/by-name/boot_a \
-    TEST_TRACE="$SLOT_TRACE" \
-    sh anykernel.sh
+  TEST_RESOLVED_SLOT="$1" TEST_RESOLVED_BLOCK="/dev/block/by-name/$2" \
+    TEST_TRACE="$SLOT_TRACE" sh anykernel.sh
 )
-assert_eq $'split\nflash' "$(cat "$SLOT_TRACE")" \
-  "AnyKernel verified active-slot flash path"
-rm -f "$SLOT_TRACE"
-if (
-  cd "$ANYKERNEL_SLOT_FIXTURE_DIR"
-  TEST_RESOLVED_SLOT=_a \
-    TEST_RESOLVED_BLOCK=/dev/block/by-name/boot_b \
-    TEST_TRACE="$SLOT_TRACE" \
-    sh anykernel.sh >/dev/null 2>&1
-); then
-  fail "AnyKernel accepted an inactive-slot boot target"
-fi
-test ! -e "$SLOT_TRACE" \
-  || fail "AnyKernel started modifying boot before rejecting an inactive-slot target"
+for slot in _a _b; do
+  test_slot_target "$slot" "boot$slot"
+  assert_eq $'split\nflash' "$(cat "$SLOT_TRACE")" "verified active-slot flash path"
+  rm -f "$SLOT_TRACE"
+  for block in boot_a boot_b "init_boot$slot" "vendor_boot$slot" "otherboot$slot" boot; do
+    [[ "$block" != "boot$slot" ]] || continue
+    status=0
+    test_slot_target "$slot" "$block" >/dev/null 2>&1 || status=$?
+    assert_eq 97 "$status" "reject $block on $slot"
+    test ! -e "$SLOT_TRACE" || fail "AnyKernel touched $block before rejection"
+  done
+done
 
 printf '%s\n' \
   '[ "$AKHOME" ] || export AKHOME=$POSTINSTALL/tmp/anykernel;' \
@@ -210,6 +206,7 @@ printf '%s\n' \
   'setup_bb;' \
   'if [ $? != 0 ]; then exit 1; fi;' \
   'OLD_PATH="$PATH";' \
+  'do_devicecheck;' 'do_versioncheck;' \
   > "$ANYKERNEL_PACKAGE_FIXTURE_DIR/source/META-INF/com/google/android/update-binary"
 cat "$SCRIPT_DIR/fixtures/anykernel-slot/update-binary" >> "$ANYKERNEL_PACKAGE_FIXTURE_DIR/source/META-INF/com/google/android/update-binary"
 cp "$SCRIPT_DIR/fixtures/anykernel-slot/ak3-core.sh" "$ANYKERNEL_PACKAGE_FIXTURE_DIR/source/tools/ak3-core.sh"
@@ -280,7 +277,7 @@ for busybox_source in sukisu magisk; do
     DEVICE_NAMES='salami aston' \
     SUPPORTED_ANDROID_VERSIONS=16 \
     SOURCE_NAME=test \
-    KERNEL_BRANCH=test \
+    KERNEL_BRANCH=16.0 \
     MODULES_BRANCH=test \
     KERNEL_COMMIT=1111111111111111111111111111111111111111 \
     MODULES_COMMIT=2222222222222222222222222222222222222222 \
@@ -461,8 +458,8 @@ for finasu_package_target in single17 batch16 batch17; do
     SUPPORTED_ANDROID_VERSIONS="$package_android" \
     ANDROID_BATCH_BUILD="$package_batch" \
     SOURCE_NAME=test \
-    KERNEL_BRANCH=17.0 \
-    MODULES_BRANCH=17.0 \
+    KERNEL_BRANCH="$package_android.0" \
+    MODULES_BRANCH="$package_android.0" \
     KERNEL_COMMIT=1111111111111111111111111111111111111111 \
     MODULES_COMMIT=2222222222222222222222222222222222222222 \
     CLANG_VERSION=test-clang \

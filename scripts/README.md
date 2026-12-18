@@ -13,6 +13,8 @@ Shell implementation used by the GitHub Actions workflows.
 | `resolve-profile.sh` | Resolves a valid device/source profile, branch, toolchain, add-ons, and every upstream input to exact commits. |
 | `plan-build.sh` | Locks kernel/modules per branch and shares root and NoMount revisions across branches. |
 | `set-build-metadata.sh` | Assigns package/diagnostics artifact names and branch-specific cache keys; Android batches add A16/A17 labels. |
+| `prepare-build-inputs.sh` | Runs source checkout and full-build compiler preparation concurrently and checks both results. |
+| `pack-sources.sh` | Creates optional shallow Git packs for multi-root builds without sharing worktrees or Git configuration. |
 | `clone-sources.sh` | Fetches exact kernel and modules commits in parallel and prepares the official OnePlus layout when required. |
 | `download-clang.sh` | Downloads and validates an AOSP Clang directory from an exact pinned Gitiles commit, retrying incomplete archives before installing from staging. |
 | `compile-kernel.sh` | Applies integrations, generates config, performs validation-only runs or a full ccache-backed build, and reports timing/cache metrics. |
@@ -28,7 +30,7 @@ Shell implementation used by the GitHub Actions workflows.
 ## Shared libraries
 
 - `config/pins.json` and `config/profiles.json` store the centralized upstream
-  commit pins, checksums, toolchain URLs, and supported device/source profiles.
+  commit pins, checksums, toolchain URLs, device profiles, root presets and legacy aliases.
 - `lib/pins.sh` loads `config/pins.json` once per shell process and computes
   scoped cache keys for AOSP Clang and packaging tools.
 - `lib/root-source.sh` maps root capabilities and NoMount presets to
@@ -39,6 +41,8 @@ Shell implementation used by the GitHub Actions workflows.
 - `lib/git-helpers.sh` provides bounded five-attempt retries for upstream ref
   lookup and fetches, plus `git_checkout_pinned_commit` for verified detached
   shallow checkouts with interactive credential prompts disabled in CI.
+- `lib/build-monitor.sh` samples build resources and summarizes timings and ccache usage.
+- `lib/smoke-targets.sh` selects driver and feature targets for quick validation.
 - `lib/build-metadata.sh` validates Android batch flags and version labels so
   two branches sharing one commit still produce distinct artifacts and files.
 - `lib/anykernel-helpers.sh` applies and verifies device/version protection in
@@ -61,6 +65,9 @@ Shell implementation used by the GitHub Actions workflows.
   Source/config validation alone cannot prove KPM is injected.
 - `templates/anykernel.sh` provides the slot-aware OnePlus `boot` installer used
   in release ZIPs instead of AnyKernel3's example-device script.
+- `templates/check-android.sh` checks the installed ROM release and SDK against
+  the ZIP target after device verification. The updater aborts on missing or
+  contradictory Android metadata before starting the boot installer.
 - `templates/detect-slot.sh` resolves only valid A/B slots from boot properties,
   cmdline, and bootconfig. Packaging patches both recovery mounting and core
   partition selection to use it; unrecognized upstream detection code fails.
@@ -112,6 +119,8 @@ bash scripts/check-upstreams.sh
 `tests/pipeline-test.py` uses temporary command stubs to test storage bounds,
 existing swap, draft creation, failed uploads, retries, published releases,
 tag mismatches and upstream diffs. It performs no privileged or remote writes.
+`tests/android-version-test.py` runs the patched version check with simulated
+recovery mounts and booted Android properties for Android 12 through 17.
 `tests/android-batch-test.py` checks manual pins, per-branch resolution,
 cross-attempt selection and malformed packages with recomputed checksums.
 

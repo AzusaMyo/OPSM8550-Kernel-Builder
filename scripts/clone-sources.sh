@@ -49,6 +49,12 @@ clone_repo() {
     if [[ -f "$source_git_dir/shallow" ]]; then
       cp "$source_git_dir/shallow" "$dest/.git/shallow"
     fi
+  elif [[ -n "${SOURCE_PACK_DIR:-}" && -s "$SOURCE_PACK_DIR/$commit.pack" ]] &&
+       git -C "$dest" index-pack --stdin < "$SOURCE_PACK_DIR/$commit.pack" &&
+       git -C "$dest" cat-file -e "$commit^{commit}"; then
+    # Snapshot packs only include the selected tree and commit.
+    printf '%s\n' "$commit" > "$dest/.git/shallow"
+    echo "[clone] Reused shared $label pack."
   else
     git_fetch_retry "$dest" --depth=1 --no-tags origin "$commit" \
       || { echo "::error::Failed to fetch $label commit '$commit' for branch '$branch': $repo"; exit 1; }

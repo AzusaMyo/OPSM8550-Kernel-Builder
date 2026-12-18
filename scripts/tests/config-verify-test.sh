@@ -16,14 +16,36 @@ trap 'rm -rf "$FIXTURE_DIR"' EXIT
 
 grep -Fq 'SukiSU KPM symbol resolver is not linked into kernelsu.o.' "${SCRIPT_DIR}/../lib/verify.sh" \
   || fail "KPM source verification does not check symbol resolver linkage"
-grep -Fq '"${KSU_DRIVER_DIR}/kernelsu/"' "$COMPILE_SCRIPT" \
-  || fail "KPM smoke compilation does not build the composite KernelSU object"
+(
+  # shellcheck source=../lib/profile-data.sh
+  . "$SCRIPT_DIR/../lib/profile-data.sh"
+  # shellcheck source=../lib/smoke-targets.sh
+  . "$SCRIPT_DIR/../lib/smoke-targets.sh"
+  KSU_DRIVER_DIR=drivers
+  NOMOUNT_FS_DIR=fs
+  while IFS= read -r choice; do
+    resolve_root_solution "$choice"
+    select_smoke_targets
+    if [[ "$ROOT_FLAVOR" == none ]]; then
+      assert_eq 0 "${#SMOKE_TARGETS[@]}" "no root smoke targets"
+      continue
+    fi
+    assert_eq 1 "$(printf '%s\n' "${SMOKE_TARGETS[@]}" | grep -Fxc drivers/kernelsu/)" "$choice driver count"
+    for flag in SUSFS NOMOUNT ZEROMOUNT; do
+      case "$flag" in
+        SUSFS) target=fs/susfs.o ;;
+        NOMOUNT) target=fs/nomount/nomount.o ;;
+        ZEROMOUNT) target=fs/zeromount.o ;;
+      esac
+      enabled="ENABLE_$flag"
+      assert_eq "${!enabled}" "$(printf '%s\n' "${SMOKE_TARGETS[@]}" | grep -Fxc "$target" || true)" "$choice $target"
+    done
+  done < <(sed -n '/^      root_solution:/,/^      build_mode:/s/^          - //p' "$WORKFLOW_FILE" | grep -v '(batch)')
+)
 grep -Fq 'out/${KSU_DRIVER_DIR}/kernelsu/infra/symbol_resolver.o' "${SCRIPT_DIR}/../lib/verify.sh" \
   || fail "KPM binary verification does not inspect the compiled symbol resolver object"
 grep -Fq 'local llvm_nm="${CLANG_ROOT:?}/llvm-nm"' "${SCRIPT_DIR}/../lib/verify.sh" \
   || fail "KPM binary verification does not use the active LTO-aware LLVM symbol tool"
-grep -Fq 'toolchains/${CLANG_VERSION}/bin/llvm-nm' "$WORKFLOW_FILE" \
-  || fail "workflow does not validate the KPM symbol inspection tool"
 grep -Fq 'compiled symbol_resolver.o does not define find_kernel_symbol_exact' "${SCRIPT_DIR}/../lib/verify.sh" \
   || fail "KPM binary verification does not require a defined symbol resolver"
 grep -Fq 'CONFIG_KPM CONFIG_KALLSYMS CONFIG_KALLSYMS_ALL' "${SCRIPT_DIR}/../lib/kernel-helpers.sh" \

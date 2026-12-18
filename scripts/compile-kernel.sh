@@ -53,47 +53,8 @@ CONFIG_SECONDS=0
 COMPILE_SECONDS=0
 BUILD_PHASE="setup"
 
-publish_performance_summary() {
-  local status="$?"
-  local finished_at
-  local elapsed
-
-  trap - EXIT
-  if [[ -n "${BUILD_RESOURCE_MONITOR_PID:-}" ]]; then
-    kill "$BUILD_RESOURCE_MONITOR_PID" 2>/dev/null || true
-    wait "$BUILD_RESOURCE_MONITOR_PID" 2>/dev/null || true
-  fi
-  finished_at="$(date +%s)"
-  elapsed=$((finished_at - BUILD_STARTED_AT))
-
-  {
-    echo "### Build performance"
-    echo "- Result: $([[ "$status" -eq 0 ]] && echo success || echo failure)"
-    echo "- Last phase: $BUILD_PHASE"
-    echo "- Config/patch time: ${CONFIG_SECONDS}s"
-    echo "- Compile time: ${COMPILE_SECONDS}s"
-    echo "- Script total: ${elapsed}s"
-    if [[ -s build-resources.log ]]; then
-      awk '/^sample / {
-        if ($2 > ram) ram=$2
-        if ($3 > swap) swap=$3
-        if (!n++ || $4 < disk) disk=$4
-      } END {if(n) printf "- Sampled peak RAM %.1f GiB, peak swap %.1f GiB, minimum free disk %.1f GiB\n",ram/1024,swap/1024,disk/1024}' build-resources.log
-    fi
-    if command -v ccache >/dev/null 2>&1; then
-      if [[ -n "${CACHE_RESTORE_KIND:-}" && "$BUILD_MODE" != 'Patch/config validation only' ]]; then
-        echo "- ccache restore: $CACHE_RESTORE_KIND"
-      fi
-      ccache --print-stats | summarize_ccache || true
-      echo
-      echo '```text'
-      ccache --show-stats || true
-      echo '```'
-    fi
-  } >> "$GITHUB_STEP_SUMMARY"
-
-  exit "$status"
-}
+# shellcheck source=lib/build-monitor.sh
+. "$SCRIPT_DIR/lib/build-monitor.sh"
 trap publish_performance_summary EXIT
 
 CLANG_ROOT="${GITHUB_WORKSPACE}/toolchains/${CLANG_VERSION}/bin"
@@ -114,7 +75,7 @@ export CCACHE_BASEDIR="${GITHUB_WORKSPACE}"
 export CCACHE_NOHASHDIR=true
 export CCACHE_COMPILERCHECK=content
 export CCACHE_COMPRESS=true
-export CCACHE_COMPRESSLEVEL=6
+export CCACHE_COMPRESSLEVEL="${CCACHE_COMPRESSLEVEL:-6}"
 export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-2G}"
 mkdir -p "${CCACHE_DIR}"
 
@@ -306,46 +267,9 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
   fi
   COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
 
-  SMOKE_TARGETS=()
-  if [[ "$ROOT_FLAVOR" == finasu && "$ENABLE_SUSFS" != 1 ]]; then
-    SMOKE_TARGETS+=("${KSU_DRIVER_DIR}/kernelsu/")
-  fi
-  if [[ "$ENABLE_SUSFS" == 1 ]]; then
-    SMOKE_TARGETS+=(
-      fs/susfs.o
-      fs/exec.o
-      fs/namespace.o
-      fs/proc/task_mmu.o
-      fs/stat.o
-      kernel/reboot.o
-      "${KSU_DRIVER_DIR}/kernelsu/"
-    )
-    if [[ "$ROOT_FLAVOR" == finasu ]]; then
-      SMOKE_TARGETS+=(fs/open.o fs/read_write.o kernel/sys.o "${KSU_DRIVER_DIR}/input/input.o")
-    fi
-  fi
-  if [[ "$ENABLE_NOMOUNT" == 1 ]]; then
-    SMOKE_TARGETS+=("${NOMOUNT_FS_DIR}/nomount/nomount.o")
-  fi
-  if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
-    SMOKE_TARGETS+=(
-      fs/zeromount.o
-      fs/namei.o
-      fs/readdir.o
-      fs/d_path.o
-      fs/statfs.o
-      fs/xattr.o
-      fs/proc/base.o
-    )
-  fi
-  if [[ "$ENABLE_KPM" == 1 ]]; then
-    if [[ "$ENABLE_SUSFS" != 1 ]]; then
-      SMOKE_TARGETS+=("${KSU_DRIVER_DIR}/kernelsu/")
-    fi
-    # Building the KernelSU directory includes all CONFIG_KPM objects as well
-    # as its SUSFS compatibility sources and symbol resolver.
-  fi
-
+  # shellcheck source=lib/smoke-targets.sh
+  . "$SCRIPT_DIR/lib/smoke-targets.sh"
+  select_smoke_targets
   if [[ "${#SMOKE_TARGETS[@]}" -gt 0 ]]; then
     BUILD_PHASE="integration object smoke compile"
     COMPILE_STARTED_AT="$(date +%s)"
@@ -378,10 +302,11 @@ if [[ "$BUILD_MODE" == "Patch/config validation only" ]]; then
     if [[ "$ENABLE_KPM" == 1 ]]; then
       verify_kpm_binary_presence
     fi
+    echo "[+] Integration object smoke compile completed."
   fi
 
   BUILD_PHASE="validation complete"
-  echo "[+] Source integration, config validation, and integration object smoke compile completed."
+  echo "[+] Source integration, config validation and host-tool smoke compile completed."
   exit 0
 fi
 
@@ -392,25 +317,7 @@ fi
 
 BUILD_PHASE="kernel compilation"
 COMPILE_STARTED_AT="$(date +%s)"
-(
-  sleep_pid=""
-  trap '[[ -z "${sleep_pid:-}" ]] || kill "$sleep_pid" 2>/dev/null || true; exit 0' TERM INT
-  while true; do
-    {
-      echo "==== BUILD RESOURCES $(date -u +'%Y-%m-%d %H:%M:%S UTC') ===="
-      LC_ALL=C free -m | awk -v disk="$(df -BM --output=avail . | awk 'NR==2 {print $1+0}')" \
-        '/^Mem:/ {ram=$3} /^Swap:/ {print "sample",ram,$3,disk}'
-      free -h
-      df -h .
-      ps -C ld.lld -o pid,rss,vsz,pcpu,etime,comm || true
-    } >> build-resources.log
-    sleep 30 &
-    sleep_pid=$!
-    wait "$sleep_pid" || break
-    sleep_pid=""
-  done
-) &
-BUILD_RESOURCE_MONITOR_PID=$!
+start_resource_monitor
 if ! (
   if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] && grep -Fxq 'CONFIG_LTO_CLANG_FULL=y' out/.config; then
     # Reclaim memory inside the build scope before Full LTO starves the runner.
@@ -437,9 +344,7 @@ if ! (
   tail -n 200 build.log || true
   exit 1
 fi
-kill "$BUILD_RESOURCE_MONITOR_PID" 2>/dev/null || true
-wait "$BUILD_RESOURCE_MONITOR_PID" 2>/dev/null || true
-BUILD_RESOURCE_MONITOR_PID=''
+stop_resource_monitor
 COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
 
 BUILD_PHASE="post-build verification"

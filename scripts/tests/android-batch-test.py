@@ -19,8 +19,15 @@ def read_env(path):
     return dict(line.split("=", 1) for line in path.read_text().splitlines())
 
 
-def pack(package):
+def pack(package, target=None, gate=True):
     with zipfile.ZipFile(next(package.glob("*.zip")), "w") as archive:
+        android = target or package.name.split("-A")[-1]
+        archive.writestr("anykernel.sh", f"supported.versions={android}\n")
+        archive.write(scripts / "templates/check-android.sh", "tools/check-android.sh")
+        check = ('android_check=$(sh tools/check-android.sh "$BOOTMODE") || '
+                 'abort " " "$android_check" "Android verification failed. Aborting...";\n')
+        archive.writestr("META-INF/com/google/android/update-binary",
+                         "do_devicecheck;\n" + (check if gate else "") + "ash anykernel.sh;\n")
         archive.write(package / "build-info.json", "build-info.json")
         archive.write(next(package.glob("Image-*")), "Image")
 
@@ -72,7 +79,16 @@ fi
     assert len(calls.read_text().splitlines()) == 5
     env["BUILD_PLAN"] = plan["matrix"]
     jobs = json.loads(plan["matrix"])["include"]
+    sources = json.loads(plan["source_matrix"])
+    assert [source["kernel_branch"] for source in sources] == ["16.0", "17.0"]
+    assert all(source["lock"]["KERNEL_CLONE_DIR"] == "sm8650" for source in sources)
+    pins = json.loads((scripts / "config/pins.json").read_text())
     for job in jobs:
+        assert job["integrations"] == {
+            "susfs_commit": pins["susfs"]["v24_commits"]["gki-android14-6.1"],
+            "zeromount_patch_commit": "", "anykernel_commit": pins["anykernel"]["commit"],
+            "kpm_enabled": job["ksu_type"].endswith("-KPM"),
+        }
         assert job["nomount_commit"] == "1"*40 and len(job["ksu_commit"]) == 40
         lock = job["lock"]
         assert (lock["KERNEL_COMMIT"], lock["MODULES_COMMIT"]) == ("1"*40, "2"*40)
@@ -86,14 +102,27 @@ fi
                   MATRIX_KERNEL_BRANCHES='["selected"]', MATRIX_ROOT_SOLUTIONS='["No root changes"]',
                   INPUT_OP12_A16_SOURCE_COMMITS="3"*40 + " " + "4"*40)
     subprocess.run(["bash", str(scripts / "plan-build.sh")], env=pinned, check=True)
+    assert read_env(output)["source_matrix"] == "[]"
     single, = json.loads(read_env(output)["matrix"])["include"]
     assert single["variant"] == "None" and single["lock"]["ANDROID_BATCH_BUILD"] == "0"
+    assert single["integrations"] == dict(susfs_commit="", zeromount_patch_commit="",
+                                          anykernel_commit=pins["anykernel"]["commit"], kpm_enabled=False)
+    zero = dict(pinned, MATRIX_ROOT_SOLUTIONS='["KernelSU-Next + SUSFS + ZeroMount (experimental)"]')
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=zero, check=True)
+    zero_job, = json.loads(read_env(output)["matrix"])["include"]
+    assert zero_job["integrations"]["zeromount_patch_commit"] == pins["zeromount"]["commit"]
+    assert zero_job["integrations"]["susfs_commit"] == pins["susfs"]["ksun_zeromount_v23_commits"]["gki-android14-6.1"]
     source_file = fixture / "sources.env"
     source_file.write_text("".join(f"{k}={v}\n" for k, v in single["lock"].items()))
     del pinned["INPUT_OP12_A16_SOURCE_COMMITS"]
     pinned.update(RESOLVED_SOURCE_FILE=str(source_file), INPUT_ROOT_SOLUTION="No root changes",
                   GITHUB_ENV=str(fixture / "resolved"), GITHUB_STEP_SUMMARY=str(fixture / "summary"))
     subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, check=True)
+    correct = source_file.read_text()
+    source_file.write_text(correct.replace("SUPPORTED_ANDROID_VERSIONS=16", "SUPPORTED_ANDROID_VERSIONS=17"))
+    mismatch = subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, capture_output=True)
+    assert mismatch.returncode and b"Planned Android target differs" in mismatch.stdout
+    source_file.write_text(correct)
     resolved = read_env(fixture / "resolved")
     assert resolved["KERNEL_COMMIT"] == "3"*40 and resolved["MODULES_COMMIT"] == "4"*40
     assert len(calls.read_text().splitlines()) == 5
@@ -133,8 +162,9 @@ fi
             # A16/A17 can have identical kernel commits and timestamps. The
             # Android label must still preserve both ZIPs, Images and manifests.
             stem = f"profile_{root}_111111111111_20261105_000000_A{android}"
-            lock = next(j["lock"] for j in jobs if j["variant"] == f"{root}-A{android}")
-            info = {"profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
+            job = next(j for j in jobs if j["variant"] == f"{root}-A{android}")
+            lock = job["lock"]
+            info = {**job["integrations"], "profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
                     "device_codenames": ["waffle"], "accepted_device_ids": ["waffle", "OP5929L1", "OP595DL1"],
                     "branch": f"{android}.0", "modules_branch": f"{android}.0", "modules_commit": "2"*40,
                     "nomount_commit": "1"*40,
@@ -228,11 +258,16 @@ fi
                                str(fixture / "rejected")], env=env, capture_output=True)
         assert test.returncode and not (fixture / "rejected").exists(), test
 
+    pack(newer, target="16")
+    reject()
+    pack(newer, gate=False)
+    reject()
     manifest = newer / "build-info.json"
     saved = manifest.read_bytes()
     for key in ("kernelsu_commit", "nomount_commit", "modules_commit", "kernel_commit", "builder_commit", "profile_id", "root_solution",
-                "supported_android_versions", "accepted_device_ids"):
-        manifest.write_text(json.dumps({**json.loads(saved), key: "0" * 40}))
+                "supported_android_versions", "accepted_device_ids", "anykernel_commit", "susfs_commit",
+                "zeromount_patch_commit", "kpm_enabled"):
+        manifest.write_text(json.dumps({**json.loads(saved), key: not json.loads(saved)[key] if key == "kpm_enabled" else "0" * 40}))
         pack(newer)
         reject()
     manifest.write_text("{")

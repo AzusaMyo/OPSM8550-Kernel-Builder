@@ -182,6 +182,10 @@ configure_anykernel_properties() {
   local device_name
   local devices=()
 
+  if [[ ! "$android_versions" =~ ^1[2-7]$ ]]; then
+    echo "::error::AnyKernel requires exactly one known Android major version."
+    return 1
+  fi
   read -r -a devices <<< "$device_names"
   [[ "${#devices[@]}" -gt 0 ]] || {
     echo "::error::At least one AnyKernel3 device codename is required."
@@ -465,4 +469,28 @@ add_anykernel_preflight_diagnostics() {
   grep -Fq "Bundled MagiskBoot ABI: $busybox_abi" "$file"
   [[ "$remove_injected_mkbootfs" != true ]] || \
     grep -Fq 'Removing incompatible app-injected mkbootfs' "$file"
+}
+
+# Run after AnyKernel mounts the installed ROM and before it launches anykernel.sh.
+install_android_check() {
+  local updater="$1" checker="$2" tools="$3" tmp_file
+  local check='android_check=$(sh tools/check-android.sh "$BOOTMODE") || abort " " "$android_check" "Android verification failed. Aborting...";'
+  tmp_file="$(mktemp)"
+  awk -v check="$check" '
+    $0 == "do_versioncheck;" {
+      if (previous != "do_devicecheck;") exit 1
+      print check
+      print "ui_print \"$android_check\";"
+      found++
+      next
+    }
+    { previous=$0; print }
+    END { if (found != 1) exit 1 }
+  ' "$updater" > "$tmp_file" || {
+    rm -f "$tmp_file"
+    echo "::error::Unrecognized AnyKernel Android version check."
+    return 1
+  }
+  replace_file_preserving_mode "$tmp_file" "$updater"
+  install -m 755 "$checker" "$tools/check-android.sh"
 }

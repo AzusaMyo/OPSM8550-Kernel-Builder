@@ -46,8 +46,8 @@ NO_VBMETA_PARTITION_PATCH=1;
 # Never let a booted flasher or a stale /postinstall mount redirect this
 # kernel-only package to the inactive slot.  Its init_boot/vendor_boot pair may
 # belong to a different ROM build and cannot safely be mixed with this kernel.
-case "$SLOT:$BLOCK" in
-  _a:*boot_a|_b:*boot_b)
+case "$SLOT:${BLOCK##*/}" in
+  _a:boot_a|_b:boot_b)
     ui_print "Target slot verified: $SLOT";
     ui_print "Target boot partition: $BLOCK";
     ;;

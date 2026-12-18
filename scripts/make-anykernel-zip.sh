@@ -42,7 +42,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 parse_ksu_capabilities "$KSU_TYPE"
 
-SUPPORTED_ANDROID_VERSIONS="${SUPPORTED_ANDROID_VERSIONS:-}"
+planned_android="${SUPPORTED_ANDROID_VERSIONS:-}"
+infer_android_versions "$KERNEL_BRANCH"
+if [[ -z "$SUPPORTED_ANDROID_VERSIONS" || "$SUPPORTED_ANDROID_VERSIONS" != "$planned_android" ]]; then
+  echo "::error::Android target '$planned_android' does not match ROM branch '$KERNEL_BRANCH'."
+  exit 1
+fi
 ANDROID_BATCH_BUILD="${ANDROID_BATCH_BUILD:-0}"
 ANDROID_VARIANT="$(android_build_variant "$ANDROID_BATCH_BUILD" "$SUPPORTED_ANDROID_VERSIONS")"
 KERNEL_MAKE_FLAGS="${KERNEL_MAKE_FLAGS:-}"
@@ -145,6 +150,7 @@ configure_anykernel_properties \
   "OnePlus Kernel (${KSU_TYPE}) for ${TARGET_NAME}" \
   "$DEVICE_NAMES" \
   "$SUPPORTED_ANDROID_VERSIONS"
+install_android_check "$ANYKERNEL_UPDATE_BINARY" "$SCRIPT_DIR/templates/check-android.sh" "$ANYKERNEL_STAGE/tools"
 set_anykernel_flasher_developer "$ANYKERNEL_UPDATE_BINARY"
 add_anykernel_devicecheck_diagnostics "$ANYKERNEL_UPDATE_BINARY"
 patch_anykernel_app_flash_staging "$ANYKERNEL_UPDATE_BINARY"

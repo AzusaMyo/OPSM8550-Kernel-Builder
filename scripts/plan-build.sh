@@ -31,13 +31,16 @@ while IFS= read -r branch; do
     bash "$SCRIPT_DIR/resolve-profile.sh"
   lock="$(jq -Rn '[inputs | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries |
     {PROFILE_ID,TARGET_NAME,DEVICE_CODENAMES,DEVICE_NAMES,SOC,KERNEL_REPO,MODULES_REPO,
-     KERNEL_BRANCH,MODULES_BRANCH,KERNEL_COMMIT,MODULES_COMMIT,SUPPORTED_ANDROID_VERSIONS,
+     SOURCE_LAYOUT,KERNEL_CLONE_DIR,MODULES_CLONE_DIR,KERNEL_BRANCH,MODULES_BRANCH,KERNEL_COMMIT,MODULES_COMMIT,SUPPORTED_ANDROID_VERSIONS,
      CLANG_VERSION,ROM_GKI_MODULE_COMPAT,ANDROID_BATCH_BUILD}' < "$tmp/env")"
   android="$(android_build_variant "$batch" "$(jq -r .SUPPORTED_ANDROID_VERSIONS <<< "$lock")")"
+  soc="$(jq -er .SOC <<< "$lock")"
+  kernel_branch="$(jq -er .KERNEL_BRANCH <<< "$lock")"
   while IFS= read -r root; do
     resolve_root_solution "$root"
     root_source "$KSU_TYPE"
     nomount_source "$KSU_TYPE"
+    resolve_integration_pins "$soc" "$kernel_branch"
     if [[ -n "$NOMOUNT_REF" && -z "$NOMOUNT_COMMIT" ]]; then
       if [[ ! -v revisions[nomount] ]]; then
         revisions[nomount]="$(git_resolve_branch_commit "$NOMOUNT_REPO" "$NOMOUNT_REF")"
@@ -51,14 +54,19 @@ while IFS= read -r branch; do
       revisions[$KSU_TYPE]="$KSU_COMMIT"
     fi
     jq -cn --arg nomount "$NOMOUNT_COMMIT" --arg commit "${revisions[$KSU_TYPE]}" --arg branch "$branch" --arg root "$root" --argjson lock "$lock" \
+      --arg susfs "$SUSFS_COMMIT" --arg zero "$ZEROMOUNT_COMMIT" \
+      --arg ak "$ANYKERNEL_PIN_COMMIT" --arg kpm "$ENABLE_KPM" \
       --arg variant "$KSU_TYPE${android:+-$android}" --arg type "$KSU_TYPE" \
-      '{kernel_branch:$branch,root_solution:$root,variant:$variant,ksu_type:$type,ksu_commit:$commit,nomount_commit:$nomount,lock:$lock}' >> "$tmp/jobs"
+      '{kernel_branch:$branch,root_solution:$root,variant:$variant,ksu_type:$type,ksu_commit:$commit,nomount_commit:$nomount,lock:$lock,
+        integrations:{susfs_commit:$susfs,zeromount_patch_commit:$zero,anykernel_commit:$ak,kpm_enabled:($kpm=="1")}}' >> "$tmp/jobs"
   done <<< "$roots"
 done <<< "$branches"
 matrix="$(jq -cse 'if length == 0 or length != (unique_by(.variant)|length)
   then error("Missing or duplicate build variants") else {include:.} end' "$tmp/jobs")"
 expected="$(jq -c '[.include[].variant]' <<< "$matrix")"
+sources="$(jq -c '[.include | group_by(.kernel_branch)[] | select(length > 1) | .[0] | {kernel_branch,lock}]' <<< "$matrix")"
 {
+  echo "source_matrix=$sources"
   echo "matrix=$matrix"
   echo "expected_packages=$expected"
 } >> "${GITHUB_OUTPUT:?}"

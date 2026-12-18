@@ -23,7 +23,7 @@ for p in sys.argv[1:]:
 ' scripts/*.py scripts/tests/*.py
 
 shellcheck --severity=warning --external-sources -P SCRIPTDIR scripts/*.sh scripts/lib/*.sh scripts/tests/*.sh
-shellcheck --severity=warning --shell=sh scripts/templates/detect-slot.sh
+shellcheck --severity=warning --shell=sh scripts/templates/detect-slot.sh scripts/templates/check-android.sh
 
 log_dir="$(mktemp -d)"
 trap 'rm -rf "$log_dir"' EXIT
@@ -36,6 +36,7 @@ suites=(
   "bash:scripts/tests/kpm-image-test.sh"
   "python3:scripts/tests/download-clang-test.py"
   "python3:scripts/tests/anykernel-slot-test.py"
+  "python3:scripts/tests/android-version-test.py"
   "python3:scripts/tests/android-batch-test.py"
   "python3:scripts/tests/upstream-integrations-test.py"
   "python3:scripts/tests/pipeline-test.py"

@@ -115,6 +115,7 @@ if [[ "$KERNEL_SOURCE" == OnePlusOSS && "$KERNEL_BRANCH" == oneplus/sm8550_b_16.
 fi
 
 MODULES_BRANCH="${MODULES_BRANCH_OVERRIDE:-$KERNEL_BRANCH}"
+infer_android_versions "$KERNEL_BRANCH"
 
 OP12_A16_SOURCE_COMMITS="${INPUT_OP12_A16_SOURCE_COMMITS:-}"
 if [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
@@ -146,6 +147,10 @@ elif [[ -n "${RESOLVED_SOURCE_FILE:-}" ]]; then
     echo "::error::Resolved upstream sources do not match $PROFILE_ID ($KERNEL_BRANCH / $MODULES_BRANCH)."
     exit 1
   fi
+  if [[ "${source_lock[SUPPORTED_ANDROID_VERSIONS]-missing}" != "$SUPPORTED_ANDROID_VERSIONS" ]]; then
+    echo "::error::Planned Android target differs from ROM branch '$KERNEL_BRANCH'."
+    exit 1
+  fi
   KERNEL_COMMIT="${source_lock[KERNEL_COMMIT]}"
   MODULES_COMMIT="${source_lock[MODULES_COMMIT]}"
 else
@@ -155,9 +160,12 @@ else
 fi
 
 resolve_clang_version "$INPUT_CLANG_CHOICE" "$KERNEL_BRANCH"
-infer_android_versions "$KERNEL_BRANCH"
 if [[ -z "$SUPPORTED_ANDROID_VERSIONS" ]]; then
-  echo "::warning::Android version could not be inferred from '$KERNEL_BRANCH'; package version checking will be disabled."
+  if [[ "$INPUT_BUILD_MODE" != 'Patch/config validation only' ]]; then
+    echo "::error::Unknown Android version for '$KERNEL_BRANCH'. Select a recognized ROM branch before packaging."
+    exit 1
+  fi
+  echo "::warning::Unknown Android version for '$KERNEL_BRANCH'. Only patch/config validation is available."
 fi
 
 # shellcheck source=lib/root-source.sh
@@ -175,51 +183,7 @@ elif [[ -n "$KSU_REPO" && -z "$KSU_COMMIT" ]]; then
   KSU_COMMIT="$(git_resolve_branch_commit "$KSU_REPO" "$KSU_REF")"
 fi
 
-  SUSFS_REPO="$SUSFS_PIN_REPO"
-SUSFS_REF=""
-SUSFS_COMMIT=""
-SUSFS_PATCH_FILE=""
-SUSFS_MIN_VERSION=""
-if [[ "$ENABLE_SUSFS" == 1 ]]; then
-  SUSFS_MIN_VERSION="2.3.0"
-  resolve_susfs_settings "$SOC" "$KERNEL_BRANCH"
-  case "${ROOT_FLAVOR}:${ENABLE_ZEROMOUNT}" in
-    finasu:*)
-      SUSFS_MIN_VERSION="2.4.0"
-      SUSFS_COMMIT="$(finasu_susfs_commit "$SUSFS_REF")"
-      ;;
-    ksun:1)
-      SUSFS_COMMIT="$(kernelsu_next_zeromount_susfs_commit "$SUSFS_REF")"
-      ;;
-    *:1)
-      SUSFS_COMMIT="$(su_session_compatible_susfs_commit "$SUSFS_REF")"
-      echo "::notice::Using su-session-compatible SUSFS v2.3.0 commit $SUSFS_COMMIT for $SUSFS_REF ($KSU_TYPE)."
-      ;;
-    ksun:0|sukisu:0|bakasu:0)
-      SUSFS_MIN_VERSION="2.4.0"
-      SUSFS_COMMIT="$(susfs_v24_commit "$SUSFS_REF")"
-      ;;
-  esac
-  if [[ ! "$SUSFS_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "::error::Could not resolve susfs branch '$SUSFS_REF' to a commit."
-    exit 1
-  fi
-fi
-
-ZEROMOUNT_REPO="$ZEROMOUNT_PIN_REPO"
-ZEROMOUNT_COMMIT=""
-ZEROMOUNT_GKI_TAG=""
-if [[ "$ENABLE_ZEROMOUNT" == 1 ]]; then
-  ZEROMOUNT_COMMIT="$ZEROMOUNT_PIN_COMMIT"
-  ZEROMOUNT_GKI_TAG="${SUSFS_REF#gki-}"
-  case "$ZEROMOUNT_GKI_TAG" in
-    android13-5.10|android13-5.15|android14-5.15|android14-6.1) ;;
-    *)
-      echo "::error::No ZeroMount patch mapping exists for SUSFS target '$SUSFS_REF'."
-      exit 1
-      ;;
-  esac
-fi
+resolve_integration_pins "$SOC" "$KERNEL_BRANCH"
 
 nomount_source "$KSU_TYPE"
 if [[ -n "${PLANNED_NOMOUNT_COMMIT+x}" ]]; then
@@ -388,7 +352,7 @@ esac
   if [[ -n "$SUPPORTED_ANDROID_VERSIONS" ]]; then
     echo "- Android package check: $SUPPORTED_ANDROID_VERSIONS"
   else
-    echo "- Android package check: disabled (branch could not be inferred)"
+    echo "- Android package check: unavailable (unknown ROM branch)"
   fi
   if [[ -n "$KSU_COMMIT" ]]; then
     echo "- KernelSU commit: \`${KSU_COMMIT}\` ($KSU_REF)"
