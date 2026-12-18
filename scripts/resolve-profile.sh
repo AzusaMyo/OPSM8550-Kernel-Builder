@@ -13,7 +13,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${SCRIPT_DIR}/lib/finasu-release.sh"
 
 : "${INPUT_BUILD_PROFILE:?}"
-: "${INPUT_BRANCH_MODE:?}"
 : "${INPUT_CLANG_CHOICE:?}"
 : "${INPUT_ROOT_SOLUTION:?}"
 : "${INPUT_BUILD_MODE:?}"
@@ -21,13 +20,41 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${GITHUB_OUTPUT:?}"
 : "${GITHUB_STEP_SUMMARY:?}"
 
+INPUT_BRANCH_MODE="${INPUT_BRANCH_MODE:-}"
 INPUT_KERNEL_BRANCH="${INPUT_KERNEL_BRANCH:-}"
+INPUT_ROOT_ADDONS="${INPUT_ROOT_ADDONS:-}"
 INPUT_ROM_GKI_MODULE_COMPAT="${INPUT_ROM_GKI_MODULE_COMPAT:-Strict GKI module checks (default)}"
+
+if [[ -z "$INPUT_BRANCH_MODE" ]]; then
+  case "$INPUT_KERNEL_BRANCH" in
+    ""|"Auto (recommended)"|"Use the recommended branch automatically")
+      INPUT_BRANCH_MODE="Use the recommended branch automatically"
+      ;;
+    "Android 16 + 17 (crDroid batch)"|"Build Android 16 + 17 (crDroid batch)")
+      INPUT_BRANCH_MODE="$INPUT_KERNEL_BRANCH"
+      ;;
+    *)
+      INPUT_BRANCH_MODE="manual"
+      ;;
+  esac
+elif [[ "$INPUT_BRANCH_MODE" == "Auto (recommended)" ]]; then
+  INPUT_BRANCH_MODE="Use the recommended branch automatically"
+fi
+
+if [[ -n "$INPUT_ROOT_ADDONS" || "$INPUT_ROOT_SOLUTION" == "SukiSU + KPM (experimental)" || "$INPUT_ROOT_SOLUTION" == "Batch (SukiSU + BakaSU + KernelSU-Next)" ]]; then
+  expanded_roots="$(expand_root_selection "$INPUT_ROOT_SOLUTION" "${INPUT_ROOT_ADDONS:-None}")"
+  if [[ "$(jq -er 'length' <<< "$expanded_roots")" != 1 ]]; then
+    echo '::error::Batch root presets must be expanded by the workflow plan step.'
+    exit 1
+  fi
+  INPUT_ROOT_SOLUTION="$(jq -er '.[0]' <<< "$expanded_roots")"
+fi
 
 resolve_build_profile "$INPUT_BUILD_PROFILE"
 resolve_root_solution "$INPUT_ROOT_SOLUTION"
 ANDROID_BATCH_BUILD="${INPUT_ANDROID_BATCH_BUILD:-0}"
-if [[ "$INPUT_BRANCH_MODE" == 'Build Android 16 + 17 (crDroid batch)' ]]; then
+if [[ "$INPUT_BRANCH_MODE" == 'Build Android 16 + 17 (crDroid batch)' ||
+      "$INPUT_BRANCH_MODE" == 'Android 16 + 17 (crDroid batch)' ]]; then
   echo '::error::Android batch mode must be expanded into 16.0/17.0 jobs by the workflow matrix.'
   exit 1
 fi

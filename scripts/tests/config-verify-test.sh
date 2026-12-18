@@ -10,7 +10,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${SCRIPT_DIR}/../lib/verify.sh"
 
 COMPILE_SCRIPT="${SCRIPT_DIR}/../compile-kernel.sh"
-WORKFLOW_FILE="${SCRIPT_DIR}/../../.github/workflows/build.yml"
 FIXTURE_DIR="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE_DIR"' EXIT
 
@@ -40,7 +39,7 @@ grep -Fq 'SukiSU KPM symbol resolver is not linked into kernelsu.o.' "${SCRIPT_D
       enabled="ENABLE_$flag"
       assert_eq "${!enabled}" "$(printf '%s\n' "${SMOKE_TARGETS[@]}" | grep -Fxc "$target" || true)" "$choice $target"
     done
-  done < <(sed -n '/^      root_solution:/,/^      build_mode:/s/^          - //p' "$WORKFLOW_FILE" | grep -v '(batch)')
+  done < <(jq -r '.root_solutions[].name' "$PROFILES_JSON")
 )
 grep -Fq 'out/${KSU_DRIVER_DIR}/kernelsu/infra/symbol_resolver.o' "${SCRIPT_DIR}/../lib/verify.sh" \
   || fail "KPM binary verification does not inspect the compiled symbol resolver object"

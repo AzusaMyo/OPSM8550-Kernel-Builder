@@ -1,0 +1,141 @@
+name: Build OnePlus Kernel (Advanced / Debug)
+run-name: >-
+  [Advanced] ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.build_mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_profile:
+        description: Device and upstream source preset
+        required: true
+        type: choice
+        default: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
+        options:
+          - SM7550 | OnePlus Nord CE4 | development
+          - SM7550 | OnePlus Nord CE4 | crDroid (recommended for crDroid)
+          - SM8450 | OnePlus 10 Pro | OnePlus official
+          - SM8450 | OnePlus 10T / Ace Pro | LineageOS community
+          - SM8550 | OnePlus 11 | OnePlus official
+          - SM8550 | OnePlus 11 | LunarisOS
+          - SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
+          - SM8550 | OnePlus 11 / 12R | crDroid
+          - SM8550 | OnePlus 12R | OnePlus official
+          - SM8550 | OnePlus 12R | development
+          - SM8550 | OnePlus 12R | Lunaris-AOSP
+          - SM8650 | OnePlus 12 | OnePlus official
+          - SM8650 | OnePlus 12 | LineageOS (recommended)
+          - SM8650 | OnePlus 12 | crDroid
+      kernel_branch:
+        description: Recommended auto-detect, crDroid A16+A17 batch, or any supported ROM branch (must exist in the selected source)
+        required: true
+        type: choice
+        default: Auto (recommended)
+        options:
+          - Auto (recommended)
+          - Android 16 + 17 (crDroid batch)
+          - "17.0"
+          - "16.0"
+          - "15.0"
+          - "14.0"
+          - "13.0"
+          - lineage-24.0
+          - lineage-23.2
+          - lineage-23.1
+          - lineage-23.0
+          - lineage-22.2
+          - lineage-22.1
+          - lineage-21
+          - lineage-20
+          - seventeen
+          - sixteen-qpr2
+          - sixteen-qpr1
+          - lunaris-16.2
+          - fifteen
+          - oneplus/sm8450_v_15.0.0_oneplus_10_pro
+          - oneplus/sm8550_v_15.0.0_oneplus11
+          - oneplus/sm8650_v_15.0.0_oneplus12
+          - oneplus/sm8450_b_16.0_oneplus_10_pro
+          - oneplus/sm8550_b_16.0.0_oneplus_11
+          - oneplus/sm8550_b_16.0.0_oneplus_12r
+          - oneplus/sm8650_b_16.0.0_oneplus12
+      clang_choice:
+        description: Compiler preset; auto is safest for normal builds
+        required: true
+        type: choice
+        default: Recommended (auto-select based on branch)
+        options:
+          - Recommended (auto-select based on branch)
+          - clang-r596125 (Clang 22.0.2 / current AOSP mainline era)
+          - clang-r584948 (Android 17 / crDroid 13 era)
+          - clang-r563880c (Android 16 / LineageOS 23.2+ era)
+          - clang-r547379 (Android 16 / LineageOS 23.0 era)
+          - clang-r536225 (Android 15 / LineageOS 22.2 era)
+          - clang-r487747c (Android 14 / LineageOS 21 era)
+          - clang-r450784d (Android 13 / LineageOS 20 era)
+          - clang-r416183b1 (Android 12 / LineageOS 19.1 era)
+      root_solution:
+        description: Root engine (or 3-variant batch)
+        required: true
+        type: choice
+        default: No root changes
+        options:
+          - No root changes
+          - KernelSU-Next
+          - BakaSU
+          - SukiSU + KPM (experimental)
+          - FinaSU (experimental)
+          - Official KernelSU
+          - KowSU
+          - Batch (SukiSU + BakaSU + KernelSU-Next)
+      root_addons:
+        description: Optional SUSFS / mount add-on for compatible root engines (keep None for No root / Official / KowSU)
+        required: true
+        type: choice
+        default: None
+        options:
+          - None
+          - SUSFS
+          - SUSFS + NoMount (experimental)
+          - SUSFS + ZeroMount (experimental)
+          - NoMount only (FinaSU experimental)
+      build_mode:
+        description: Validate quickly, keep an artifact, or also publish a release
+        required: true
+        type: choice
+        default: Full build (artifact only)
+        options:
+          - Patch/config validation only
+          - Full build (artifact only)
+          - Full build and publish release
+      rom_gki_module_compat:
+        description: OP12 crDroid only; allow the ROM's system_dlkm modules with a custom Image (reduces GKI module protection)
+        required: true
+        type: choice
+        default: Strict GKI module checks (default)
+        options:
+          - Strict GKI module checks (default)
+          - Use existing ROM system_dlkm modules (experimental)
+      op12_a16_source_commits:
+        description: "Optional for manual OP12 crDroid 16.0 builds: full kernel SHA, then full modules SHA, separated by a space"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    # Only the called workflow's release job requests these extra permissions.
+    permissions:
+      actions: read
+      contents: write
+    with:
+      build_profile: ${{ inputs.build_profile }}
+      kernel_branch: ${{ inputs.kernel_branch }}
+      clang_choice: ${{ inputs.clang_choice }}
+      root_solution: ${{ inputs.root_solution }}
+      root_addons: ${{ inputs.root_addons }}
+      build_mode: ${{ inputs.build_mode }}
+      rom_gki_module_compat: ${{ inputs.rom_gki_module_compat }}
+      op12_a16_source_commits: ${{ inputs.op12_a16_source_commits }}

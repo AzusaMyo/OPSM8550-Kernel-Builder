@@ -17,6 +17,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 declare -A revisions=()
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+if [[ -z "${MATRIX_ROOT_SOLUTIONS:-}" ]]; then
+  MATRIX_ROOT_SOLUTIONS="$(expand_root_selection "${INPUT_ROOT_SOLUTION:?}" "${INPUT_ROOT_ADDONS:-None}")"
+fi
+if [[ -z "${MATRIX_KERNEL_BRANCHES:-}" ]]; then
+  if [[ "${INPUT_BRANCH_MODE:-}" == "Build Android 16 + 17 (crDroid batch)" ||
+        "${INPUT_BRANCH_MODE:-}" == "Android 16 + 17 (crDroid batch)" ||
+        ( -z "${INPUT_BRANCH_MODE:-}" && (
+            "${INPUT_KERNEL_BRANCH:-}" == "Android 16 + 17 (crDroid batch)" ||
+            "${INPUT_KERNEL_BRANCH:-}" == "Build Android 16 + 17 (crDroid batch)" ) ) ]]; then
+    MATRIX_KERNEL_BRANCHES='["16.0","17.0"]'
+  else
+    MATRIX_KERNEL_BRANCHES='["selected"]'
+  fi
+fi
 branches="$(jq -er '.[]' <<< "${MATRIX_KERNEL_BRANCHES:?}")"
 roots="$(jq -er '.[]' <<< "${MATRIX_ROOT_SOLUTIONS:?}")"
 while IFS= read -r branch; do
@@ -26,7 +40,7 @@ while IFS= read -r branch; do
     export INPUT_BRANCH_MODE=manual INPUT_KERNEL_BRANCH="$branch"
   fi
   : > "$tmp/env"
-  INPUT_ROOT_SOLUTION="No root changes" INPUT_ANDROID_BATCH_BUILD="$batch" \
+  INPUT_ROOT_SOLUTION="No root changes" INPUT_ROOT_ADDONS="None" INPUT_ANDROID_BATCH_BUILD="$batch" \
     GITHUB_ENV="$tmp/env" GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null \
     bash "$SCRIPT_DIR/resolve-profile.sh"
   lock="$(jq -Rn '[inputs | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries |

@@ -7,21 +7,23 @@ resolved from upstream repositories at build time.
 
 ## Quick start
 
-Open **Actions → Build OnePlus Kernel → Run workflow** and choose three settings.
+Open **Actions → Build OnePlus Kernel → Run workflow** (`build.yml`) and choose five settings:
 
-1. Select the device and source that match your ROM.
-2. Choose a root preset or keep `No root changes`.
-3. Keep `Full build (artifact only)` for a ZIP, or choose another [build mode](#build-modes).
+1. **Build profile**: select the device and source that match your ROM.
+2. **Kernel branch**: keep `Auto (recommended)`, pick `Android 16 + 17 (crDroid batch)`, or choose an active ROM branch directly.
+3. **Root solution**: keep `No root changes`, choose a root engine (`KernelSU-Next`, `BakaSU`, `SukiSU + KPM`, `FinaSU`, `Official KernelSU`, `KowSU`), or choose `Batch (SukiSU + BakaSU + KernelSU-Next)`.
+4. **Root add-ons**: keep `None`, or add `SUSFS`, `SUSFS + NoMount`, `SUSFS + ZeroMount`, or `NoMount only (FinaSU experimental)` for compatible root engines. Invalid combinations fail fast during planning.
+5. **Build mode**: keep `Full build (artifact only)` for a ZIP, or choose another [build mode](#build-modes).
 
-The quick workflow selects the recommended branch and Clang, keeps strict GKI
-module checks and uses the current source revisions. After an upstream update,
-try `Patch/config validation only` before a full build.
+The main workflow selects the recommended Clang automatically, keeps strict GKI
+module checks, and uses the current source revisions while exposing all supported,
+experimental, and batch root options plus active branches in one form. After an
+upstream update, try `Patch/config validation only` before a full build.
 
-Use **Build OnePlus Kernel (Advanced)** for a specific ROM branch or compiler,
-experimental root presets, batch builds, or OnePlus 12 crDroid module and
-source overrides. Both workflows run the same build and packaging jobs.
-Existing CLI calls to `build.yml` keep all eight inputs. Use `build-quick.yml`
-for the three-input form.
+Use **Build OnePlus Kernel (Advanced / Debug)** (`build-advanced.yml`) only when
+you need legacy Android 12–15 branches, a manual AOSP Clang override, or OnePlus 12
+crDroid GKI module and source-commit overrides. Both workflows run the same
+`build.yml` build, verification, and packaging pipeline.
 
 ## Supported build profiles
 
@@ -82,7 +84,7 @@ assignments are not expected to be written back to `.config`; keeping them on
 the make command line matches how the ROM builds its kernel and external
 modules.
 
-The OnePlus 12 crDroid profile in **Build OnePlus Kernel (Advanced)** has an
+The OnePlus 12 crDroid profile in **Build OnePlus Kernel (Advanced / Debug)** has an
 optional **ROM GKI module compatibility** mode for a boot-only custom Image.
 A custom Image generates a new module signing
 key, while the installed ROM keeps its `system_dlkm` GKI modules. On affected
@@ -96,8 +98,8 @@ you trust. This can let the existing ROM modules load, but it reduces GKI
 protected-symbol enforcement and does not guarantee
 compatibility if module CRCs or firmware differ. The default remains strict.
 The chosen mode is recorded in `build-info.json` and in the ZIP filename.
-For older OP12 crDroid Android 16 builds, choose the OnePlus 12 crDroid
-profile and select branch `16.0` manually. Set `op12_a16_source_commits` to
+For older OP12 crDroid Android 16 builds, open **Build OnePlus Kernel (Advanced / Debug)**,
+choose the OnePlus 12 crDroid profile, and select branch `16.0` in **kernel branch**. Set `op12_a16_source_commits` to
 the ROM's full kernel commit and full modules commit, separated by a space
 (kernel first). Each checkout uses its pinned commit, and both commits are
 recorded in `build-info.json`. An empty input follows the current branch
@@ -170,14 +172,13 @@ The OnePlus 11 / 12R crDroid profile passes the common OPlus DTB flag and both
 the Salami and Aston device flags on every make invocation, matching the
 upstream device configurations for the shared kernel image.
 
-To build both Android versions in one run, open **Build OnePlus Kernel (Advanced)** and select
-**`Build Android 16 + 17 (crDroid batch)`** in the **branch mode** dropdown.
+To build both Android versions in one run, open **Build OnePlus Kernel** (or **Build OnePlus Kernel (Advanced / Debug)**) and select
+**`Android 16 + 17 (crDroid batch)`** in the **kernel branch** dropdown.
 Use one of the three crDroid profiles (Nord CE4, OnePlus 11 / 12R, or OnePlus
 12). The workflow starts separate `16.0` and `17.0` jobs, each resolving its
-matching kernel/modules commits. The manual branch dropdown is ignored in
-this mode. Keep the compiler on **Recommended** to select `clang-r563880c`
-for A16 and `clang-r584948` for A17; an explicitly selected compiler remains
-an override for both jobs.
+matching kernel/modules commits. The main workflow automatically selects `clang-r563880c`
+for A16 and `clang-r584948` for A17 (in Advanced / Debug mode, keeping Clang on
+**Recommended** does the same, while an explicit compiler selection overrides both jobs).
 
 This works with every individual root preset, including FinaSU + SUSFS +
 NoMount. Combining it with either three-root batch creates six jobs. Package
@@ -189,30 +190,35 @@ source families are rejected early because their Android branch names differ.
 
 ## Root integrations
 
-The quick workflow includes all baseline and supported presets. **Build OnePlus
-Kernel (Advanced)** also includes experimental presets and both root batches.
+Both **Build OnePlus Kernel** and **Build OnePlus Kernel (Advanced / Debug)** split
+root configuration into two concise dropdowns: **Root solution** (the root engine or
+the 3-variant batch) and **Root add-ons** (`None`, `SUSFS`, `SUSFS + NoMount`,
+`SUSFS + ZeroMount`, or `NoMount only (FinaSU experimental)`). Each valid pair expands
+to the corresponding canonical preset below; unsupported combinations (such as
+`No root changes`, `Official KernelSU`, or `KowSU` with any add-on, `FinaSU` with
+`ZeroMount`, or `NoMount only` with a non-FinaSU engine) fail fast during planning.
 
-| Preset | Integration | Status |
-| --- | --- | --- |
-| `No root changes` | No root integration | Baseline |
-| `Official KernelSU` | Official KernelSU | Supported |
-| `KernelSU-Next` | KernelSU-Next | Supported |
-| `KernelSU-Next + SUSFS` | KernelSU-Next with SUSFS | Supported |
-| `KernelSU-Next + SUSFS + NoMount (experimental)` | KernelSU-Next with SUSFS and NoMount | Experimental |
-| `KernelSU-Next + SUSFS + ZeroMount (experimental)` | KernelSU-Next with SUSFS and ZeroMount | Experimental |
-| `KowSU` | KowSU | Supported |
-| `FinaSU (experimental)` | FinaSU, built into the kernel | Experimental |
-| `FinaSU + SUSFS (experimental)` | FinaSU with SUSFS Inline hooks | Experimental |
-| `FinaSU + NoMount (experimental)` | FinaSU with built-in NoMount | Experimental |
-| `FinaSU + SUSFS + NoMount (experimental)` | FinaSU with SUSFS Inline and built-in NoMount | Experimental |
-| `SukiSU Nova + KPM (experimental)` | SukiSU Nova with KPM | Experimental |
-| `SukiSU Nova + SUSFS + KPM (experimental)` | SukiSU Nova with SUSFS and KPM | Experimental |
-| `SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)` | SukiSU Ultra with SUSFS, ZeroMount, and KPM | Experimental |
-| `SukiSU Nova + SUSFS + NoMount + KPM (experimental)` | SukiSU Nova with SUSFS, NoMount, and KPM | Experimental |
-| `BakaSU` | BakaSU | Supported |
-| `BakaSU + SUSFS` | BakaSU with SUSFS | Supported |
-| `BakaSU + SUSFS + ZeroMount (experimental)` | BakaSU with SUSFS and ZeroMount | Experimental |
-| `BakaSU + SUSFS + NoMount (experimental)` | BakaSU with SUSFS and NoMount | Experimental |
+| Root solution | Root add-ons | Resolved preset | Status |
+| --- | --- | --- | --- |
+| `No root changes` | `None` | `No root changes` | Baseline |
+| `Official KernelSU` | `None` | `Official KernelSU` | Supported |
+| `KernelSU-Next` | `None` | `KernelSU-Next` | Supported |
+| `KernelSU-Next` | `SUSFS` | `KernelSU-Next + SUSFS` | Supported |
+| `KernelSU-Next` | `SUSFS + NoMount (experimental)` | `KernelSU-Next + SUSFS + NoMount (experimental)` | Experimental |
+| `KernelSU-Next` | `SUSFS + ZeroMount (experimental)` | `KernelSU-Next + SUSFS + ZeroMount (experimental)` | Experimental |
+| `KowSU` | `None` | `KowSU` | Supported |
+| `FinaSU (experimental)` | `None` | `FinaSU (experimental)` | Experimental |
+| `FinaSU (experimental)` | `SUSFS` | `FinaSU + SUSFS (experimental)` | Experimental |
+| `FinaSU (experimental)` | `NoMount only (FinaSU experimental)` | `FinaSU + NoMount (experimental)` | Experimental |
+| `FinaSU (experimental)` | `SUSFS + NoMount (experimental)` | `FinaSU + SUSFS + NoMount (experimental)` | Experimental |
+| `SukiSU + KPM (experimental)` | `None` | `SukiSU Nova + KPM (experimental)` | Experimental |
+| `SukiSU + KPM (experimental)` | `SUSFS` | `SukiSU Nova + SUSFS + KPM (experimental)` | Experimental |
+| `SukiSU + KPM (experimental)` | `SUSFS + ZeroMount (experimental)` | `SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)` | Experimental |
+| `SukiSU + KPM (experimental)` | `SUSFS + NoMount (experimental)` | `SukiSU Nova + SUSFS + NoMount + KPM (experimental)` | Experimental |
+| `BakaSU` | `None` | `BakaSU` | Supported |
+| `BakaSU` | `SUSFS` | `BakaSU + SUSFS` | Supported |
+| `BakaSU` | `SUSFS + ZeroMount (experimental)` | `BakaSU + SUSFS + ZeroMount (experimental)` | Experimental |
+| `BakaSU` | `SUSFS + NoMount (experimental)` | `BakaSU + SUSFS + NoMount (experimental)` | Experimental |
 
 FinaSU is pinned to [`LyraVoid/FinaSU v2.0.6`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.0.6),
 commit `2021267c6a532ebe46354cfeb6211baf15919d13`. Select `FinaSU (experimental)`
@@ -270,21 +276,22 @@ BakaSU (formerly ReSukiSU) is fetched from
 Legacy ReSukiSU preset inputs remain accepted and resolve to the matching
 BakaSU integration; package names and provenance use `BakaSU`.
 
-Selecting `Build all 3 featured SUSFS variants (batch)` starts a three-entry
-matrix in which all three SUSFS integrations also include NoMount. Selecting
-`Build all 3 ZeroMount variants (batch)` instead builds `SukiSU Ultra + SUSFS +
-ZeroMount + KPM`, `BakaSU + SUSFS + ZeroMount`, and
-`KernelSU-Next + SUSFS + ZeroMount`.
+Selecting `Batch (SukiSU + BakaSU + KernelSU-Next)` starts a three-entry matrix
+combining SukiSU, BakaSU, and KernelSU-Next with the chosen **Root add-ons**
+(`None`, `SUSFS`, `SUSFS + NoMount (experimental)`, or `SUSFS + ZeroMount (experimental)`).
+For example, pairing it with `SUSFS + NoMount (experimental)` builds SukiSU Nova +
+SUSFS + NoMount + KPM, BakaSU + SUSFS + NoMount, and KernelSU-Next + SUSFS + NoMount;
+pairing it with `SUSFS + ZeroMount (experimental)` builds SukiSU Ultra + SUSFS +
+ZeroMount + KPM, BakaSU + SUSFS + ZeroMount, and KernelSU-Next + SUSFS + ZeroMount.
 Each entry keeps its own package and diagnostics artifact; release mode publishes
 all three builds under the same immutable release tag.
-With Android 16 + 17 batch mode, the same root matrix runs once per Android
+With `Android 16 + 17 (crDroid batch)`, the same root matrix runs once per Android
 version and publishes all six builds under that tag.
 
-The KPM-only preset uses [SukiSU Nova v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0). The SUSFS KPM presets without
+The KPM-only preset (`SukiSU + KPM` + `None`) uses [SukiSU Nova v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0). The SUSFS KPM presets without
 ZeroMount use Nova's native SUSFS `builtin-new` revision `5a3ec414`. These builds expose manager UAPI 6.
-The resolver still accepts the old Ultra names for these three presets.
-They keep their existing `SukiSU-Ultra-*` package identifiers. Use the Nova
-labels when dispatching the advanced workflow.
+The resolver still accepts single-string preset names and legacy Ultra/ReSukiSU aliases
+when `root_addons` is `None`. They keep their existing `SukiSU-Ultra-*` package identifiers.
 
 Nova uses the checksum-pinned KernelPatch 0.14.0 Linux tool with an ABI 2
 payload built from KernelPatch source revision `1c5b6089`. The released
@@ -342,18 +349,20 @@ symbol names when generating kallsyms.
 
 ## Manual branch selection
 
-In **Build OnePlus Kernel (Advanced)**, choose `I want to select the branch myself`
-and pick a branch that matches the installed ROM. Keep Clang on **Recommended**
-unless you need a specific compiler.
+In **Build OnePlus Kernel**, **kernel branch** defaults to `Auto (recommended)` and
+also offers `Android 16 + 17 (crDroid batch)` plus active ROM branches (such as `16.0`,
+`17.0`, `lineage-23.2`, `lineage-22.2`, and OxygenOS 15). For older Android 12–15
+branches or custom AOSP Clang overrides, open **Build OnePlus Kernel (Advanced / Debug)**
+and keep Clang on **Recommended** unless you need a specific compiler.
 
 Manually selected branch names are validated with Git before they are written
 to GitHub Actions environment files. Every kernel, modules, root implementation,
 SUSFS, NoMount, ZeroMount patches, and AnyKernel input are resolved to exact
 commits before cloning.
 
-The manual branch menu is shared across sources: selecting LineageOS does not
+The branch menu is shared across sources: selecting LineageOS does not
 make branches such as `seventeen` or crDroid's `17.0` valid for that repository.
-Use automatic branch selection, or select an existing `lineage-*` branch that
+Keep `Auto (recommended)`, or select an existing `lineage-*` branch that
 matches the installed ROM. Missing branches fail immediately with a source URL
 and a selection hint, before optional root or patch dependencies are queried.
 

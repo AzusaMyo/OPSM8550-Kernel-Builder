@@ -40,7 +40,7 @@ git_resolve_branch_commit() {
     status=$?
     if [[ "$status" -eq 2 ]]; then
       echo "::error::Branch '$branch' was not found in $repo" >&2
-      echo "::error::Select 'Use the recommended branch automatically', or choose a branch that exists in the selected source. LineageOS uses lineage-* branch names; the shared manual menu also contains branches for other sources." >&2
+      echo "::error::Select 'Auto (recommended)', or choose a branch that exists in the selected source. LineageOS uses lineage-* branch names; the shared branch menu also contains branches for other sources." >&2
     else
       echo "::error::Could not query branch '$branch' in $repo; check the upstream connection and repository access." >&2
     fi

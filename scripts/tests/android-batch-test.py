@@ -138,6 +138,45 @@ fi
     pinned["PLANNED_ROOT_COMMIT"] = ""
     assert subprocess.run(["bash", str(scripts / "resolve-profile.sh")], env=pinned, capture_output=True).returncode
     assert len(calls.read_text().splitlines()) == 13
+
+    # Exercise the unified workflow inputs directly (without INPUT_BRANCH_MODE or MATRIX_*).
+    unified_base = dict(env, INPUT_BUILD_PROFILE="SM8650 | OnePlus 12 | crDroid",
+                        INPUT_CLANG_CHOICE="Recommended (auto-select based on branch)",
+                        INPUT_BUILD_MODE="Full build and publish release", CALLS=str(calls))
+    output.unlink(missing_ok=True)
+    unified_batch = dict(unified_base, INPUT_KERNEL_BRANCH="Android 16 + 17 (crDroid batch)",
+                         INPUT_ROOT_SOLUTION="Batch (SukiSU + BakaSU + KernelSU-Next)",
+                         INPUT_ROOT_ADDONS="SUSFS + NoMount (experimental)")
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=unified_batch, check=True)
+    unified_plan = read_env(output)
+    assert set(json.loads(unified_plan["expected_packages"])) == set(expected)
+    assert len(calls.read_text().splitlines()) == 18  # 4 branch lookups + 1 NoMount lookup
+
+    output.unlink(missing_ok=True)
+    unified_pin = dict(unified_base, INPUT_KERNEL_BRANCH="16.0",
+                       INPUT_ROOT_SOLUTION="SukiSU + KPM (experimental)",
+                       INPUT_ROOT_ADDONS="SUSFS + ZeroMount (experimental)",
+                       INPUT_OP12_A16_SOURCE_COMMITS="3" * 40 + " " + "4" * 40)
+    subprocess.run(["bash", str(scripts / "plan-build.sh")], env=unified_pin, check=True)
+    unified_zero, = json.loads(read_env(output)["matrix"])["include"]
+    assert unified_zero["root_solution"] == "SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)"
+    assert unified_zero["lock"]["KERNEL_COMMIT"] == "3" * 40 and unified_zero["lock"]["MODULES_COMMIT"] == "4" * 40
+    assert len(calls.read_text().splitlines()) == 18  # Pinned commits + pinned driver/SUSFS make zero lookups
+
+    for bad_root, bad_addon in (
+        ("No root changes", "SUSFS"),
+        ("FinaSU (experimental)", "SUSFS + ZeroMount (experimental)"),
+        ("Batch (SukiSU + BakaSU + KernelSU-Next)", "NoMount only (FinaSU experimental)"),
+    ):
+        output.unlink(missing_ok=True)
+        bad_run = subprocess.run(
+            ["bash", str(scripts / "plan-build.sh")],
+            env=dict(unified_base, INPUT_KERNEL_BRANCH="Auto (recommended)",
+                     INPUT_ROOT_SOLUTION=bad_root, INPUT_ROOT_ADDONS=bad_addon),
+            capture_output=True,
+        )
+        assert bad_run.returncode != 0 and not output.exists()
+    assert len(calls.read_text().splitlines()) == 18  # Invalid root+addon pairs fail before any git call
     names, diagnostics, caches, shared_caches = set(), set(), set(), set()
     for root in roots:
         for android in ("16", "17"):

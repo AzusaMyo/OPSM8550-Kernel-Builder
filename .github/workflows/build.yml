@@ -1,6 +1,6 @@
-name: Build OnePlus Kernel (Advanced)
+name: Build OnePlus Kernel
 run-name: >-
-  ${{ inputs.build_profile }} | ${{ inputs.root_solution }} | ${{ inputs.build_mode }}${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || '' }}
+  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.build_mode }}
 
 on:
   workflow_call:
@@ -8,18 +8,18 @@ on:
       build_profile:
         required: true
         type: string
+      kernel_branch:
+        type: string
+        default: Auto (recommended)
       root_solution:
         required: true
         type: string
+      root_addons:
+        type: string
+        default: None
       build_mode:
         required: true
         type: string
-      branch_mode:
-        type: string
-        default: Use the recommended branch automatically
-      kernel_branch:
-        type: string
-        default: "17.0"
       clang_choice:
         type: string
         default: Recommended (auto-select based on branch)
@@ -28,6 +28,7 @@ on:
         default: Strict GKI module checks (default)
       op12_a16_source_commits:
         type: string
+        default: ""
   workflow_dispatch:
     inputs:
       build_profile:
@@ -50,88 +51,49 @@ on:
           - SM8650 | OnePlus 12 | OnePlus official
           - SM8650 | OnePlus 12 | LineageOS (recommended)
           - SM8650 | OnePlus 12 | crDroid
-      branch_mode:
-        description: Use the recommended branch, select one manually, or build both Android 16 and 17 (crDroid only)
-        required: true
-        type: choice
-        default: Use the recommended branch automatically
-        options:
-          - Use the recommended branch automatically
-          - I want to select the branch myself
-          - Build Android 16 + 17 (crDroid batch)
       kernel_branch:
-        description: Manual only; branch must exist in the selected source (LineageOS uses lineage-*, crDroid uses 17.0/16.0). Prefer automatic mode.
+        description: Auto-detect recommended branch, crDroid A16+A17 batch, or an active ROM branch (use Advanced workflow for legacy branches)
         required: true
         type: choice
-        default: "17.0"
+        default: Auto (recommended)
         options:
+          - Auto (recommended)
+          - Android 16 + 17 (crDroid batch)
           - "17.0"
           - "16.0"
-          - "15.0"
-          - "14.0"
-          - "13.0"
           - lineage-24.0
           - lineage-23.2
-          - lineage-23.1
-          - lineage-23.0
           - lineage-22.2
-          - lineage-22.1
-          - lineage-21
-          - lineage-20
           - seventeen
           - sixteen-qpr2
-          - sixteen-qpr1
-          - lunaris-16.2
-          - fifteen
           - oneplus/sm8450_v_15.0.0_oneplus_10_pro
           - oneplus/sm8550_v_15.0.0_oneplus11
           - oneplus/sm8650_v_15.0.0_oneplus12
-          - oneplus/sm8450_b_16.0_oneplus_10_pro
-          - oneplus/sm8550_b_16.0.0_oneplus_11
-          - oneplus/sm8550_b_16.0.0_oneplus_12r
-          - oneplus/sm8650_b_16.0.0_oneplus12
-      clang_choice:
-        description: Compiler preset; auto is safest for normal builds
-        required: true
-        type: choice
-        default: Recommended (auto-select based on branch)
-        options:
-          - Recommended (auto-select based on branch)
-          - clang-r596125 (Clang 22.0.2 / current AOSP mainline era)
-          - clang-r584948 (Android 17 / crDroid 13 era)
-          - clang-r563880c (Android 16 / LineageOS 23.2+ era)
-          - clang-r547379 (Android 16 / LineageOS 23.0 era)
-          - clang-r536225 (Android 15 / LineageOS 22.2 era)
-          - clang-r487747c (Android 14 / LineageOS 21 era)
-          - clang-r450784d (Android 13 / LineageOS 20 era)
-          - clang-r416183b1 (Android 12 / LineageOS 19.1 era)
       root_solution:
-        description: KernelSU / root add-on preset; batch options build three related variants
+        description: Root engine (or 3-variant batch)
         required: true
         type: choice
         default: No root changes
         options:
-          - Build all 3 featured SUSFS variants (batch)
-          - Build all 3 ZeroMount variants (batch)
           - No root changes
-          - Official KernelSU
           - KernelSU-Next
-          - KernelSU-Next + SUSFS
-          - KernelSU-Next + SUSFS + NoMount (experimental)
-          - KernelSU-Next + SUSFS + ZeroMount (experimental)
-          - KowSU
-          - FinaSU (experimental)
-          - FinaSU + SUSFS (experimental)
-          - FinaSU + NoMount (experimental)
-          - FinaSU + SUSFS + NoMount (experimental)
-          - SukiSU Nova + KPM (experimental)
-          - SukiSU Nova + SUSFS + KPM (experimental)
-          - SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
-          - SukiSU Nova + SUSFS + NoMount + KPM (experimental)
           - BakaSU
-          - BakaSU + SUSFS
-          - BakaSU + SUSFS + ZeroMount (experimental)
-          - BakaSU + SUSFS + NoMount (experimental)
+          - SukiSU + KPM (experimental)
+          - FinaSU (experimental)
+          - Official KernelSU
+          - KowSU
+          - Batch (SukiSU + BakaSU + KernelSU-Next)
+      root_addons:
+        description: Optional SUSFS / mount add-on for compatible root engines (keep None for No root / Official / KowSU)
+        required: true
+        type: choice
+        default: None
+        options:
+          - None
+          - SUSFS
+          - SUSFS + NoMount (experimental)
+          - SUSFS + ZeroMount (experimental)
+          - NoMount only (FinaSU experimental)
       build_mode:
         description: Validate quickly, keep an artifact, or also publish a release
         required: true
@@ -141,18 +103,6 @@ on:
           - Patch/config validation only
           - Full build (artifact only)
           - Full build and publish release
-      rom_gki_module_compat:
-        description: OP12 crDroid only; allow the ROM's system_dlkm modules with a custom Image (reduces GKI module protection)
-        required: true
-        type: choice
-        default: Strict GKI module checks (default)
-        options:
-          - Strict GKI module checks (default)
-          - Use existing ROM system_dlkm modules (experimental)
-      op12_a16_source_commits:
-        description: "Optional for manual OP12 crDroid 16.0 builds: full kernel SHA, then full modules SHA, separated by a space"
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -177,14 +127,13 @@ jobs:
         id: plan
         env:
           INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
-          INPUT_BRANCH_MODE: ${{ inputs.branch_mode }}
           INPUT_KERNEL_BRANCH: ${{ inputs.kernel_branch }}
-          INPUT_CLANG_CHOICE: ${{ inputs.clang_choice }}
+          INPUT_CLANG_CHOICE: ${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}
+          INPUT_ROOT_SOLUTION: ${{ inputs.root_solution }}
+          INPUT_ROOT_ADDONS: ${{ inputs.root_addons || 'None' }}
           INPUT_BUILD_MODE: ${{ inputs.build_mode }}
-          INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}
-          INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits }}
-          MATRIX_KERNEL_BRANCHES: ${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && '["16.0","17.0"]' || '["selected"]' }}
-          MATRIX_ROOT_SOLUTIONS: ${{ inputs.root_solution == 'Build all 3 featured SUSFS variants (batch)' && '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' || inputs.root_solution == 'Build all 3 ZeroMount variants (batch)' && '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' || format('["{0}"]', inputs.root_solution) }}
+          INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}
+          INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits || '' }}
         run: bash scripts/plan-build.sh
 
   sources:
@@ -226,7 +175,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix).include }}
     concurrency:
-      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.branch_mode }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice }}-${{ inputs.rom_gki_module_compat }}-${{ inputs.op12_a16_source_commits }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
+      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}-${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}-${{ inputs.op12_a16_source_commits || '' }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
       cancel-in-progress: true
 
     env:
@@ -248,10 +197,10 @@ jobs:
           PLANNED_NOMOUNT_COMMIT: ${{ matrix.nomount_commit }}
           SOURCE_LOCK: ${{ toJSON(matrix.lock) }}
           INPUT_ANDROID_BATCH_BUILD: ${{ matrix.kernel_branch != 'selected' && '1' || '0' }}
-          INPUT_CLANG_CHOICE: ${{ inputs.clang_choice }}
+          INPUT_CLANG_CHOICE: ${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}
           INPUT_ROOT_SOLUTION: ${{ matrix.root_solution }}
           INPUT_BUILD_MODE: ${{ inputs.build_mode }}
-          INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}
+          INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}
         run: |
           export RESOLVED_SOURCE_FILE="$RUNNER_TEMP/sources.env"
           jq -er 'to_entries[] | "\(.key)=\(.value)"' <<< "$SOURCE_LOCK" > "$RESOLVED_SOURCE_FILE"
@@ -464,7 +413,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_NAME: ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || '' }} | r${{ github.run_number }}
+      RELEASE_NAME: ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ (inputs.root_addons || 'None') != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch == 'Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || (inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '') }} | r${{ github.run_number }}
 
     steps:
       - name: Checkout release staging script

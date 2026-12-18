@@ -18,7 +18,8 @@ mapfile -t profiles < <(list_build_profiles)
 assert_eq "14" "${#profiles[@]}" "profile count"
 
 WORKFLOW_FILE="${SCRIPT_DIR}/../../.github/workflows/build.yml"
-QUICK_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/build-quick.yml"
+ADVANCED_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/build-advanced.yml"
+LEGACY_QUICK_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/build-quick.yml"
 VALIDATE_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/validate.yml"
 UPSTREAM_HEALTH_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/upstream-health.yml"
 COMPILE_SCRIPT="${SCRIPT_DIR}/../compile-kernel.sh"
@@ -26,26 +27,72 @@ ANYKERNEL_PACKAGE_SCRIPT="${SCRIPT_DIR}/../make-anykernel-zip.sh"
 RESOLVER_SCRIPT="${SCRIPT_DIR}/../resolve-profile.sh"
 GIT_HELPERS_SCRIPT="${SCRIPT_DIR}/../lib/git-helpers.sh"
 
-# Compare the visible choices and defaults without including workflow_call inputs.
+[[ ! -e "$LEGACY_QUICK_WORKFLOW" ]] \
+  || fail "legacy build-quick.yml should be consolidated into build.yml"
+
+# Compare the visible workflow_dispatch choices and defaults without including workflow_call inputs.
 dispatch_menu() {
   awk '
     /^  workflow_dispatch:/ { dispatch = 1; next }
     /^[^ ]/ { dispatch = 0 }
     dispatch && /^      [a-z_]+:$/ { field = $1 }
-    dispatch && field ~ /^(build_profile|root_solution|build_mode):$/ &&
+    dispatch && field ~ /^(build_profile|root_solution|root_addons|build_mode):$/ &&
       /^        (default:|  - )/ { print field, $0 }
   ' "$1"
 }
-diff -u <(dispatch_menu "$WORKFLOW_FILE" | grep -Ev '\((batch|experimental)\)') \
-  <(dispatch_menu "$QUICK_WORKFLOW") || fail "quick menu differs from the standard build presets"
-assert_eq $'build_profile\nroot_solution\nbuild_mode' \
-  "$(sed -n 's/^      \([a-z_]*\):$/\1/p' "$QUICK_WORKFLOW")" "quick build inputs"
-grep -Fxq '    uses: ./.github/workflows/build.yml' "$QUICK_WORKFLOW" \
-  || fail "quick build must use the shared build workflow"
+dispatch_inputs() {
+  awk '
+    /^  workflow_dispatch:/ { dispatch = 1; next }
+    /^[^ ]/ { dispatch = 0 }
+    dispatch && /^      [a-z0-9_]+:$/ { sub(/:$/, "", $1); print $1 }
+  ' "$1"
+}
+dispatch_choices() {
+  awk -v target="$2:" '
+    /^  workflow_dispatch:/ { dispatch = 1; next }
+    /^[^ ]/ { dispatch = 0 }
+    dispatch && /^      [a-z0-9_]+:$/ { field = $1; next }
+    dispatch && field == target && /^          - / {
+      sub(/^          - /, "")
+      gsub(/^"|"$/, "")
+      print
+    }
+  ' "$1"
+}
 
-diff -u <(jq -r '.root_solutions[].name' "$PROFILES_JSON") \
-  <(sed -n '/^      root_solution:/,/^      build_mode:/s/^          - //p' "$WORKFLOW_FILE" | grep -v '(batch)') \
-  || fail "root solution menu differs from profiles.json"
+diff -u <(dispatch_menu "$WORKFLOW_FILE") <(dispatch_menu "$ADVANCED_WORKFLOW") \
+  || fail "main and advanced workflows must keep build_profile, root_solution, root_addons, and build_mode synchronized"
+assert_eq $'build_profile\nkernel_branch\nroot_solution\nroot_addons\nbuild_mode' \
+  "$(dispatch_inputs "$WORKFLOW_FILE")" "main build workflow inputs"
+assert_eq $'build_profile\nkernel_branch\nclang_choice\nroot_solution\nroot_addons\nbuild_mode\nrom_gki_module_compat\nop12_a16_source_commits' \
+  "$(dispatch_inputs "$ADVANCED_WORKFLOW")" "advanced build workflow inputs"
+grep -Fxq '    uses: ./.github/workflows/build.yml' "$ADVANCED_WORKFLOW" \
+  || fail "advanced build workflow must use the shared build workflow"
+
+# Every root preset in profiles.json must be reachable via root_solution + root_addons.
+reachable_roots=()
+mapfile -t ui_root_engines < <(dispatch_choices "$WORKFLOW_FILE" root_solution)
+mapfile -t ui_root_addons < <(dispatch_choices "$WORKFLOW_FILE" root_addons)
+for engine in "${ui_root_engines[@]}"; do
+  [[ "$engine" != Batch* ]] || continue
+  for addon in "${ui_root_addons[@]}"; do
+    if expanded="$(expand_root_selection "$engine" "$addon" 2>/dev/null)"; then
+      mapfile -t expanded_items < <(jq -r '.[]' <<< "$expanded")
+      reachable_roots+=("${expanded_items[@]}")
+    fi
+  done
+done
+diff -u <(jq -r '.root_solutions[].name' "$PROFILES_JSON" | sort) \
+  <(printf '%s\n' "${reachable_roots[@]}" | sort -u) \
+  || fail "workflow root_solution + root_addons combinations do not match profiles.json"
+
+# Every branch in the main workflow must exist in the advanced workflow too.
+advanced_branches="$(dispatch_choices "$ADVANCED_WORKFLOW" kernel_branch)"
+while IFS= read -r main_branch; do
+  grep -Fxq "$main_branch" <<< "$advanced_branches" \
+    || fail "main workflow branch '$main_branch' missing from advanced workflow"
+done < <(dispatch_choices "$WORKFLOW_FILE" kernel_branch)
+
 jq -e '
   .root_solutions |
   (length == (unique_by(.type) | length)) and
@@ -58,6 +105,8 @@ jq -e '
 for profile in "${profiles[@]}"; do
   grep -Fq -- "- ${profile}" "$WORKFLOW_FILE" \
     || fail "workflow is missing profile option: $profile"
+  grep -Fq -- "- ${profile}" "$ADVANCED_WORKFLOW" \
+    || fail "advanced workflow is missing profile option: $profile"
   grep -Fq -- "- profile: ${profile}" "$UPSTREAM_HEALTH_WORKFLOW" \
     || fail "upstream-health workflow is missing profile: $profile"
 done
@@ -65,15 +114,19 @@ done
 grep -Fq 'cancel-in-progress: true' "$VALIDATE_WORKFLOW" \
   || fail "validate.yml must cancel superseded runs via concurrency"
 
-kernel_branch_input="$(sed -n '/^      kernel_branch:/,/^      clang_choice:/p' "$WORKFLOW_FILE")"
+kernel_branch_input="$(sed -n '/^      kernel_branch:/,/^      clang_choice:/p' "$ADVANCED_WORKFLOW")"
 grep -Fq 'type: choice' <<< "$kernel_branch_input" \
-  || fail "manual kernel branch input must be a choice"
+  || fail "advanced kernel branch input must be a choice"
+grep -Fq -- '- Auto (recommended)' <<< "$kernel_branch_input" \
+  || fail "advanced kernel branch choices must include Auto (recommended)"
+grep -Fq -- '- Android 16 + 17 (crDroid batch)' <<< "$kernel_branch_input" \
+  || fail "advanced kernel branch choices must include crDroid Android 16 + 17 batch"
 grep -Fq -- '- "16.0"' <<< "$kernel_branch_input" \
-  || fail "manual kernel branch choices must include crDroid 16.0"
+  || fail "advanced kernel branch choices must include crDroid 16.0"
 grep -Fq -- '- "17.0"' <<< "$kernel_branch_input" \
-  || fail "manual kernel branch choices must include crDroid 13 / Android 17"
-grep -Fq -- '- clang-r584948 (Android 17 / crDroid 13 era)' "$WORKFLOW_FILE" \
-  || fail "workflow must offer the crDroid 13 compiler"
+  || fail "advanced kernel branch choices must include crDroid 13 / Android 17"
+grep -Fq -- '- clang-r584948 (Android 17 / crDroid 13 era)' "$ADVANCED_WORKFLOW" \
+  || fail "advanced workflow must offer the crDroid 13 compiler"
 assert_eq \
   "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/b896c53892be0ae507473a9f3dce67907edf4965/clang-r584948.tar.gz" \
   "${CLANG_PIN_URLS[clang-r584948]}" \
@@ -168,7 +221,7 @@ grep -Fq "out/Module.symvers" "$WORKFLOW_FILE" \
   || fail "diagnostics do not retain the kernel module CRC table"
 grep -Fq "it does not replace the ROM's system_dlkm or vendor_dlkm modules" "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "release notes do not warn about the retained ROM modules"
-grep -Fq 'INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}' "$WORKFLOW_FILE" \
+grep -Fq "INPUT_ROM_GKI_MODULE_COMPAT: \${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}" "$WORKFLOW_FILE" \
   || fail "workflow does not pass the selected ROM GKI module compatibility mode"
 grep -Fq 'rom_gki_module_compat: $rom_gki_module_compat' "$ANYKERNEL_PACKAGE_SCRIPT" \
   || fail "package provenance does not record ROM GKI module compatibility"
@@ -210,15 +263,11 @@ assert_eq "bakasu:1:0:0:0:" "$ROOT_FLAVOR:$ENABLE_SUSFS:$ENABLE_NOMOUNT:$ENABLE_
 for finasu_choice in 'FinaSU (experimental)' 'FinaSU + SUSFS (experimental)' \
   'FinaSU + NoMount (experimental)' 'FinaSU + SUSFS + NoMount (experimental)'; do
   resolve_root_solution "$finasu_choice"
-  grep -Fxq "          - $finasu_choice" "$WORKFLOW_FILE" \
-    || fail "workflow is missing $finasu_choice"
   assert_eq "finasu" "$ROOT_FLAVOR" "$finasu_choice flavor"
 done
 for bakasu_suffix in "" " + SUSFS" " + SUSFS + NoMount (experimental)" " + SUSFS + ZeroMount (experimental)"; do
   resolve_root_solution "BakaSU${bakasu_suffix}"
   bakasu_type="$KSU_TYPE"
-  grep -Fxq "          - BakaSU${bakasu_suffix}" "$WORKFLOW_FILE" \
-    || fail "workflow is missing BakaSU${bakasu_suffix}"
   legacy_suffix="$bakasu_suffix"
   [[ "$legacy_suffix" != " + SUSFS" ]] || legacy_suffix=" + susfs"
   resolve_root_solution "ReSukiSU${legacy_suffix}"
@@ -259,30 +308,47 @@ assert_eq "https://github.com/pershoot/KernelSU-Next.git" "$KSU_REPO" "KernelSU-
 assert_eq "dev-susfs" "$KSU_REF" "KernelSU-Next NoMount ref"
 assert_eq "980cce072b9f62406de0779b30b9632e8e0fcd25" "$KSU_COMMIT" "KernelSU-Next NoMount commit"
 
-grep -Fq -- '- BakaSU + SUSFS + NoMount (experimental)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the NoMount root option"
-grep -Fq -- '- KernelSU-Next + SUSFS' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the KernelSU-Next SUSFS root option"
-grep -Fq -- '- KernelSU-Next + SUSFS + NoMount (experimental)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the KernelSU-Next NoMount root option"
-grep -Fq -- '- Build all 3 featured SUSFS variants (batch)' "$WORKFLOW_FILE" \
+grep -Fq -- '- Batch (SukiSU + BakaSU + KernelSU-Next)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the three-variant batch root option"
-grep -Fq -- '- Build all 3 ZeroMount variants (batch)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the three-variant ZeroMount batch option"
 grep -Fq 'name: Build ${{ matrix.root_solution }}' "$WORKFLOW_FILE" \
   || fail "workflow build job does not use the root-solution matrix"
-grep -Fq '"SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"' "$WORKFLOW_FILE" \
-  || fail "workflow featured SUSFS batch matrix does not contain all three NoMount variants"
-grep -Fq '"SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"' "$WORKFLOW_FILE" \
-  || fail "workflow batch matrix does not contain the three ZeroMount variants"
+assert_eq '["SukiSU Nova + KPM (experimental)","BakaSU","KernelSU-Next"]' \
+  "$(expand_root_selection 'Batch (SukiSU + BakaSU + KernelSU-Next)' 'None')" \
+  "batch None root expansion"
+assert_eq '["SukiSU Nova + SUSFS + KPM (experimental)","BakaSU + SUSFS","KernelSU-Next + SUSFS"]' \
+  "$(expand_root_selection 'Batch (SukiSU + BakaSU + KernelSU-Next)' 'SUSFS')" \
+  "batch SUSFS root expansion"
+assert_eq '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' \
+  "$(expand_root_selection 'Batch (SukiSU + BakaSU + KernelSU-Next)' 'SUSFS + NoMount (experimental)')" \
+  "batch SUSFS + NoMount root expansion"
+assert_eq '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' \
+  "$(expand_root_selection 'Batch (SukiSU + BakaSU + KernelSU-Next)' 'SUSFS + ZeroMount (experimental)')" \
+  "batch SUSFS + ZeroMount root expansion"
+assert_eq '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' \
+  "$(expand_root_selection 'Build all 3 featured SUSFS variants (batch)' 'None')" \
+  "legacy featured SUSFS batch expansion"
+assert_eq '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' \
+  "$(expand_root_selection 'Build all 3 ZeroMount variants (batch)' 'None')" \
+  "legacy ZeroMount batch expansion"
+for invalid_pair in \
+  'No root changes|SUSFS' \
+  'No root changes|SUSFS + NoMount (experimental)' \
+  'Official KernelSU|SUSFS' \
+  'KowSU|SUSFS' \
+  'KernelSU-Next|NoMount only (FinaSU experimental)' \
+  'BakaSU|NoMount only (FinaSU experimental)' \
+  'SukiSU + KPM (experimental)|NoMount only (FinaSU experimental)' \
+  'Batch (SukiSU + BakaSU + KernelSU-Next)|NoMount only (FinaSU experimental)' \
+  'FinaSU (experimental)|SUSFS + ZeroMount (experimental)' \
+  'KernelSU-Next + SUSFS|SUSFS' \
+  'Build all 3 featured SUSFS variants (batch)|SUSFS'; do
+  IFS='|' read -r bad_engine bad_addon <<< "$invalid_pair"
+  if expand_root_selection "$bad_engine" "$bad_addon" >/dev/null 2>&1; then
+    fail "expand_root_selection accepted invalid combination: $bad_engine + $bad_addon"
+  fi
+done
 grep -Fq 'ARTIFACT_NAME="kernel-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${KSU_TYPE}${ANDROID_VARIANT:+-${ANDROID_VARIANT}}"' "$SCRIPT_DIR/../set-build-metadata.sh" \
   || fail "workflow package artifact names must be unique across the batch matrix"
-grep -Fq -- '- SukiSU Nova + KPM (experimental)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the KPM root option"
-grep -Fq -- '- SukiSU Nova + SUSFS + KPM (experimental)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the combined SukiSU SUSFS/KPM root option"
-grep -Fq -- '- SukiSU Nova + SUSFS + NoMount + KPM (experimental)' "$WORKFLOW_FILE" \
-  || fail "workflow is missing the combined SukiSU SUSFS/NoMount/KPM root option"
 grep -Fq 'SukiSU Nova + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing the combined SukiSU SUSFS/NoMount/KPM preset"
 grep -Fq 'KernelSU-Next + SUSFS + NoMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
@@ -357,9 +423,10 @@ infer_android_versions sixteen-qpr2
 assert_eq "16" "$SUPPORTED_ANDROID_VERSIONS" "Android 16 development detection"
 
 while IFS= read -r branch; do
+  [[ "$branch" != 'Auto (recommended)' && "$branch" != 'Android 16 + 17 (crDroid batch)' ]] || continue
   infer_android_versions "$branch"
   [[ -n "$SUPPORTED_ANDROID_VERSIONS" ]] || fail "missing Android version for $branch"
-done < <(sed -n '/^      kernel_branch:/,/^      clang_choice:/s/^          - //p' "$WORKFLOW_FILE" | tr -d '"')
+done < <(dispatch_choices "$ADVANCED_WORKFLOW" kernel_branch)
 for branch in lineage-240 lineage-23wrong 17.invalid android170 android14-6.1 sixteen-old seventeen2 oneplus/sm8550_b_160_oneplus11 main; do
   infer_android_versions "$branch"
   assert_eq "" "$SUPPORTED_ANDROID_VERSIONS" "ambiguous Android branch $branch"
@@ -423,7 +490,7 @@ trap 'rm -rf "$RESOLVER_FIXTURE_DIR"' EXIT
       assert_eq "$expected_calls" "$(wc -l < "$BRANCH_FIXTURE/git.log" | tr -d ' ')" "missing branch lookup count"
       grep -Fq "Branch '$branch' was not found in $expected_repo" "$BRANCH_FIXTURE/log" \
         || fail "missing branch diagnostic must name the branch and repository"
-      grep -Fq 'Use the recommended branch automatically' "$BRANCH_FIXTURE/log" \
+      grep -Fq "Select 'Auto (recommended)'" "$BRANCH_FIXTURE/log" \
         || fail "missing branch diagnostic must explain automatic selection"
     fi
   done
@@ -671,19 +738,25 @@ for pin_case in valid missing-modules wrong-branch; do
   fi
 done
 
-for invalid_batch_case in unsupported-profile unexpanded-mode invalid-flag; do
+for invalid_batch_case in unsupported-profile unexpanded-mode unexpanded-unified-branch invalid-flag; do
   invalid_profile='SM8550 | OnePlus 11 / 12R | LineageOS (recommended)'
   invalid_mode=manual
+  invalid_branch=16.0
   invalid_flag=1
   if [[ "$invalid_batch_case" == unexpanded-mode ]]; then
     invalid_profile='SM8550 | OnePlus 11 / 12R | crDroid'
     invalid_mode='Build Android 16 + 17 (crDroid batch)'
+  elif [[ "$invalid_batch_case" == unexpanded-unified-branch ]]; then
+    invalid_profile='SM8550 | OnePlus 11 / 12R | crDroid'
+    invalid_mode=''
+    invalid_branch='Android 16 + 17 (crDroid batch)'
+    invalid_flag=0
   elif [[ "$invalid_batch_case" == invalid-flag ]]; then
     invalid_flag=2
   fi
   : > "$RESOLVER_FIXTURE_DIR/env"
   if INPUT_BUILD_PROFILE="$invalid_profile" INPUT_BRANCH_MODE="$invalid_mode" \
-    INPUT_KERNEL_BRANCH=16.0 INPUT_ANDROID_BATCH_BUILD="$invalid_flag" \
+    INPUT_KERNEL_BRANCH="$invalid_branch" INPUT_ANDROID_BATCH_BUILD="$invalid_flag" \
     INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)' \
     INPUT_ROOT_SOLUTION='No root changes' INPUT_BUILD_MODE='Patch/config validation only' \
     GITHUB_ENV="$RESOLVER_FIXTURE_DIR/env" GITHUB_OUTPUT="$RESOLVER_FIXTURE_DIR/output" \
@@ -692,6 +765,24 @@ for invalid_batch_case in unsupported-profile unexpanded-mode invalid-flag; do
     fail "resolver accepted invalid Android batch case: $invalid_batch_case"
   fi
   [[ ! -s "$RESOLVER_FIXTURE_DIR/env" ]] || fail 'invalid Android batch exported a partial profile'
+done
+
+# Verify unified INPUT_KERNEL_BRANCH + INPUT_ROOT_ADDONS work directly in resolve-profile.sh.
+: > "$RESOLVER_FIXTURE_DIR/env"
+PATH="$RESOLVER_FIXTURE_DIR/bin:$PATH" RESOLVER_REAL_GIT="$RESOLVER_REAL_GIT" \
+  INPUT_BUILD_PROFILE='SM8550 | OnePlus 11 / 12R | crDroid' \
+  INPUT_KERNEL_BRANCH='Auto (recommended)' \
+  INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)' \
+  INPUT_ROOT_SOLUTION='SukiSU + KPM (experimental)' \
+  INPUT_ROOT_ADDONS='SUSFS + NoMount (experimental)' \
+  INPUT_BUILD_MODE='Patch/config validation only' \
+  GITHUB_ENV="$RESOLVER_FIXTURE_DIR/env" GITHUB_OUTPUT="$RESOLVER_FIXTURE_DIR/output" \
+  GITHUB_STEP_SUMMARY="$RESOLVER_FIXTURE_DIR/summary" \
+    bash "$RESOLVER_SCRIPT" > "$RESOLVER_FIXTURE_DIR/log"
+for expected_field in KERNEL_BRANCH=17.0 CLANG_VERSION=clang-r584948 \
+    KSU_TYPE=SukiSU-Ultra-with-susfs-nomount-KPM ENABLE_SUSFS=1 ENABLE_NOMOUNT=1 ENABLE_KPM=1 KPM_ABI_VERSION=2; do
+  grep -Fxq "$expected_field" "$RESOLVER_FIXTURE_DIR/env" \
+    || fail "unified resolver input missing $expected_field"
 done
 
 # SUSFS variants retain tested root revisions while other presets follow main.

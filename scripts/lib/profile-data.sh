@@ -99,6 +99,145 @@ resolve_root_solution() {
   parse_ksu_capabilities "$KSU_TYPE"
 }
 
+expand_root_selection() {
+  local solution="${1:-}"
+  local addons="${2:-None}"
+  [[ -n "$addons" ]] || addons="None"
+
+  if [[ -z "$solution" ]]; then
+    echo "::error::Root solution is required." >&2
+    return 1
+  fi
+
+  case "$addons" in
+    "None"|"SUSFS"|"SUSFS + NoMount (experimental)"|"SUSFS + ZeroMount (experimental)"|"NoMount only (FinaSU experimental)") ;;
+    *)
+      echo "::error::Unsupported root add-on: $addons" >&2
+      return 1
+      ;;
+  esac
+
+  case "$solution" in
+    "Build all 3 featured SUSFS variants (batch)")
+      if [[ "$addons" != "None" ]]; then
+        echo "::error::Legacy batch preset '$solution' cannot be combined with add-on '$addons'. Select 'None'." >&2
+        return 1
+      fi
+      printf '%s\n' '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]'
+      return 0
+      ;;
+    "Build all 3 ZeroMount variants (batch)")
+      if [[ "$addons" != "None" ]]; then
+        echo "::error::Legacy batch preset '$solution' cannot be combined with add-on '$addons'. Select 'None'." >&2
+        return 1
+      fi
+      printf '%s\n' '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]'
+      return 0
+      ;;
+    "Batch (SukiSU + BakaSU + KernelSU-Next)")
+      case "$addons" in
+        "None")
+          printf '%s\n' '["SukiSU Nova + KPM (experimental)","BakaSU","KernelSU-Next"]'
+          ;;
+        "SUSFS")
+          printf '%s\n' '["SukiSU Nova + SUSFS + KPM (experimental)","BakaSU + SUSFS","KernelSU-Next + SUSFS"]'
+          ;;
+        "SUSFS + NoMount (experimental)")
+          printf '%s\n' '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]'
+          ;;
+        "SUSFS + ZeroMount (experimental)")
+          printf '%s\n' '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]'
+          ;;
+        "NoMount only (FinaSU experimental)")
+          echo "::error::'NoMount only (FinaSU experimental)' is only supported by FinaSU. Select 'SUSFS + NoMount (experimental)' for the 3-variant batch." >&2
+          return 1
+          ;;
+      esac
+      return 0
+      ;;
+    "No root changes")
+      if [[ "$addons" != "None" ]]; then
+        echo "::error::Add-on '$addons' requires a compatible root solution (KernelSU-Next, BakaSU, SukiSU, FinaSU, or Batch). Select 'None' for 'No root changes'." >&2
+        return 1
+      fi
+      jq -cn --arg root "$solution" '[$root]'
+      return 0
+      ;;
+    "Official KernelSU"|"KowSU")
+      if [[ "$addons" != "None" ]]; then
+        echo "::error::$solution does not support SUSFS, NoMount, or ZeroMount add-ons. Select 'None'." >&2
+        return 1
+      fi
+      jq -cn --arg root "$solution" '[$root]'
+      return 0
+      ;;
+    "KernelSU-Next")
+      case "$addons" in
+        "None") jq -cn '["KernelSU-Next"]' ;;
+        "SUSFS") jq -cn '["KernelSU-Next + SUSFS"]' ;;
+        "SUSFS + NoMount (experimental)") jq -cn '["KernelSU-Next + SUSFS + NoMount (experimental)"]' ;;
+        "SUSFS + ZeroMount (experimental)") jq -cn '["KernelSU-Next + SUSFS + ZeroMount (experimental)"]' ;;
+        "NoMount only (FinaSU experimental)")
+          echo "::error::'NoMount only (FinaSU experimental)' is only supported by FinaSU. Use 'SUSFS + NoMount (experimental)' for KernelSU-Next." >&2
+          return 1
+          ;;
+      esac
+      return 0
+      ;;
+    "BakaSU")
+      case "$addons" in
+        "None") jq -cn '["BakaSU"]' ;;
+        "SUSFS") jq -cn '["BakaSU + SUSFS"]' ;;
+        "SUSFS + NoMount (experimental)") jq -cn '["BakaSU + SUSFS + NoMount (experimental)"]' ;;
+        "SUSFS + ZeroMount (experimental)") jq -cn '["BakaSU + SUSFS + ZeroMount (experimental)"]' ;;
+        "NoMount only (FinaSU experimental)")
+          echo "::error::'NoMount only (FinaSU experimental)' is only supported by FinaSU. Use 'SUSFS + NoMount (experimental)' for BakaSU." >&2
+          return 1
+          ;;
+      esac
+      return 0
+      ;;
+    "SukiSU + KPM (experimental)")
+      case "$addons" in
+        "None") jq -cn '["SukiSU Nova + KPM (experimental)"]' ;;
+        "SUSFS") jq -cn '["SukiSU Nova + SUSFS + KPM (experimental)"]' ;;
+        "SUSFS + NoMount (experimental)") jq -cn '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)"]' ;;
+        "SUSFS + ZeroMount (experimental)") jq -cn '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)"]' ;;
+        "NoMount only (FinaSU experimental)")
+          echo "::error::'NoMount only (FinaSU experimental)' is only supported by FinaSU. Use 'SUSFS + NoMount (experimental)' for SukiSU." >&2
+          return 1
+          ;;
+      esac
+      return 0
+      ;;
+    "FinaSU (experimental)")
+      case "$addons" in
+        "None") jq -cn '["FinaSU (experimental)"]' ;;
+        "SUSFS") jq -cn '["FinaSU + SUSFS (experimental)"]' ;;
+        "NoMount only (FinaSU experimental)") jq -cn '["FinaSU + NoMount (experimental)"]' ;;
+        "SUSFS + NoMount (experimental)") jq -cn '["FinaSU + SUSFS + NoMount (experimental)"]' ;;
+        "SUSFS + ZeroMount (experimental)")
+          echo "::error::FinaSU does not support ZeroMount. Choose 'None', 'SUSFS', 'NoMount only (FinaSU experimental)', or 'SUSFS + NoMount (experimental)'." >&2
+          return 1
+          ;;
+      esac
+      return 0
+      ;;
+  esac
+
+  if [[ -n "${ROOT_TYPES[$solution]:-}" ]]; then
+    if [[ "$addons" != "None" ]]; then
+      echo "::error::Preset '$solution' already encodes its add-ons and cannot be combined with '$addons'. Select 'None' or choose the base root engine." >&2
+      return 1
+    fi
+    jq -cn --arg root "$solution" '[$root]'
+    return 0
+  fi
+
+  echo "::error::Unsupported root solution: $solution" >&2
+  return 1
+}
+
 resolve_clang_version() {
   local choice="$1"
   local branch="$2"
