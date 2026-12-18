@@ -72,7 +72,7 @@ jobs:
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
               FinaSU + SUSFS + NoMount (experimental)
               FinaSU (experimental)
@@ -80,13 +80,13 @@ jobs:
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
           - profile: SM8450 | OnePlus 10T / Ace Pro | LineageOS community
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
               FinaSU + SUSFS + NoMount (experimental)
               FinaSU (experimental)
@@ -94,7 +94,7 @@ jobs:
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
               FinaSU (experimental)
               KernelSU-Next + SUSFS + ZeroMount (experimental)
@@ -103,17 +103,17 @@ jobs:
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
               FinaSU + SUSFS + NoMount (experimental)
               FinaSU (experimental)
               BakaSU + SUSFS + ZeroMount (experimental)
-              SukiSU Ultra + KPM (experimental)
+              SukiSU Nova + KPM (experimental)
           - profile: SM8650 | OnePlus 12 | LineageOS (recommended)
             integrations: |
               KernelSU-Next + SUSFS + NoMount (experimental)
               BakaSU + SUSFS + NoMount (experimental)
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
               SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
               FinaSU + SUSFS + NoMount (experimental)
               FinaSU (experimental)
@@ -141,7 +141,7 @@ jobs:
           - profile: SM8650 | OnePlus 12 | crDroid
             integrations: |
               No root changes
-              SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+              SukiSU Nova + SUSFS + NoMount + KPM (experimental)
     steps:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

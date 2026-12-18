@@ -18,12 +18,30 @@ mapfile -t profiles < <(list_build_profiles)
 assert_eq "14" "${#profiles[@]}" "profile count"
 
 WORKFLOW_FILE="${SCRIPT_DIR}/../../.github/workflows/build.yml"
+QUICK_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/build-quick.yml"
 VALIDATE_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/validate.yml"
 UPSTREAM_HEALTH_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/upstream-health.yml"
 COMPILE_SCRIPT="${SCRIPT_DIR}/../compile-kernel.sh"
 ANYKERNEL_PACKAGE_SCRIPT="${SCRIPT_DIR}/../make-anykernel-zip.sh"
 RESOLVER_SCRIPT="${SCRIPT_DIR}/../resolve-profile.sh"
 GIT_HELPERS_SCRIPT="${SCRIPT_DIR}/../lib/git-helpers.sh"
+
+# Compare the visible choices and defaults without including workflow_call inputs.
+dispatch_menu() {
+  awk '
+    /^  workflow_dispatch:/ { dispatch = 1; next }
+    /^[^ ]/ { dispatch = 0 }
+    dispatch && /^      [a-z_]+:$/ { field = $1 }
+    dispatch && field ~ /^(build_profile|root_solution|build_mode):$/ &&
+      /^        (default:|  - )/ { print field, $0 }
+  ' "$1"
+}
+diff -u <(dispatch_menu "$WORKFLOW_FILE" | grep -Ev '\((batch|experimental)\)') \
+  <(dispatch_menu "$QUICK_WORKFLOW") || fail "quick menu differs from the standard build presets"
+assert_eq $'build_profile\nroot_solution\nbuild_mode' \
+  "$(sed -n 's/^      \([a-z_]*\):$/\1/p' "$QUICK_WORKFLOW")" "quick build inputs"
+grep -Fxq '    uses: ./.github/workflows/build.yml' "$QUICK_WORKFLOW" \
+  || fail "quick build must use the shared build workflow"
 
 diff -u <(jq -r '.root_solutions[].name' "$PROFILES_JSON") \
   <(sed -n '/^      root_solution:/,/^      build_mode:/s/^          - //p' "$WORKFLOW_FILE" | grep -v '(batch)') \
@@ -110,7 +128,7 @@ grep -Fq 'profile: SM8650 | OnePlus 12 | crDroid' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise the crDroid SM8650 certificate compatibility path"
 awk '
   /- profile:/ { op12 = /profile: SM8650 \| OnePlus 12 \| crDroid$/ }
-  op12 && /SukiSU Ultra \+ SUSFS \+ NoMount \+ KPM \(experimental\)/ { found = 1; exit }
+  op12 && /SukiSU Nova \+ SUSFS \+ NoMount \+ KPM \(experimental\)/ { found = 1; exit }
   END { exit !found }
 ' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise KPM on the crDroid OnePlus 12 source"
@@ -214,12 +232,18 @@ resolve_root_solution "KernelSU-Next + SUSFS + ZeroMount (experimental)"
 assert_eq "KernelSU-Next-with-susfs-zeromount" "$KSU_TYPE" "KernelSU-Next ZeroMount root mapping"
 resolve_root_solution "BakaSU + SUSFS + NoMount (experimental)"
 assert_eq "BakaSU-with-susfs-nomount" "$KSU_TYPE" "NoMount root mapping"
-resolve_root_solution "SukiSU Ultra + KPM (experimental)"
+for suffix in "KPM" "SUSFS + KPM" "SUSFS + NoMount + KPM"; do
+  resolve_root_solution "SukiSU Nova + $suffix (experimental)"
+  nova_type="$KSU_TYPE"
+  resolve_root_solution "SukiSU Ultra + $suffix (experimental)"
+  assert_eq "$nova_type" "$KSU_TYPE" "legacy SukiSU Ultra $suffix mapping"
+done
+resolve_root_solution "SukiSU Nova + KPM (experimental)"
 assert_eq "SukiSU-Ultra-with-KPM" "$KSU_TYPE" "KPM root mapping"
 assert_eq "sukisu:0:0:0:1:2" "$ROOT_FLAVOR:$ENABLE_SUSFS:$ENABLE_NOMOUNT:$ENABLE_ZEROMOUNT:$ENABLE_KPM:$KPM_ABI_VERSION" "SukiSU KPM capabilities"
-resolve_root_solution "SukiSU Ultra + SUSFS + KPM (experimental)"
+resolve_root_solution "SukiSU Nova + SUSFS + KPM (experimental)"
 assert_eq "SukiSU-Ultra-with-susfs-KPM" "$KSU_TYPE" "SukiSU SUSFS/KPM root mapping"
-resolve_root_solution "SukiSU Ultra + SUSFS + NoMount + KPM (experimental)"
+resolve_root_solution "SukiSU Nova + SUSFS + NoMount + KPM (experimental)"
 assert_eq "SukiSU-Ultra-with-susfs-nomount-KPM" "$KSU_TYPE" "SukiSU SUSFS/NoMount/KPM root mapping"
 resolve_root_solution "SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)"
 assert_eq "SukiSU-Ultra-with-susfs-zeromount-KPM" "$KSU_TYPE" "SukiSU SUSFS/ZeroMount/KPM root mapping"
@@ -247,19 +271,19 @@ grep -Fq -- '- Build all 3 ZeroMount variants (batch)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the three-variant ZeroMount batch option"
 grep -Fq 'name: Build ${{ matrix.root_solution }}' "$WORKFLOW_FILE" \
   || fail "workflow build job does not use the root-solution matrix"
-grep -Fq '"SukiSU Ultra + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"' "$WORKFLOW_FILE" \
+grep -Fq '"SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"' "$WORKFLOW_FILE" \
   || fail "workflow featured SUSFS batch matrix does not contain all three NoMount variants"
 grep -Fq '"SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"' "$WORKFLOW_FILE" \
   || fail "workflow batch matrix does not contain the three ZeroMount variants"
 grep -Fq 'ARTIFACT_NAME="kernel-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${KSU_TYPE}${ANDROID_VARIANT:+-${ANDROID_VARIANT}}"' "$SCRIPT_DIR/../set-build-metadata.sh" \
   || fail "workflow package artifact names must be unique across the batch matrix"
-grep -Fq -- '- SukiSU Ultra + KPM (experimental)' "$WORKFLOW_FILE" \
+grep -Fq -- '- SukiSU Nova + KPM (experimental)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the KPM root option"
-grep -Fq -- '- SukiSU Ultra + SUSFS + KPM (experimental)' "$WORKFLOW_FILE" \
+grep -Fq -- '- SukiSU Nova + SUSFS + KPM (experimental)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the combined SukiSU SUSFS/KPM root option"
-grep -Fq -- '- SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$WORKFLOW_FILE" \
+grep -Fq -- '- SukiSU Nova + SUSFS + NoMount + KPM (experimental)' "$WORKFLOW_FILE" \
   || fail "workflow is missing the combined SukiSU SUSFS/NoMount/KPM root option"
-grep -Fq 'SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
+grep -Fq 'SukiSU Nova + SUSFS + NoMount + KPM (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing the combined SukiSU SUSFS/NoMount/KPM preset"
 grep -Fq 'KernelSU-Next + SUSFS + NoMount (experimental)' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health is missing KernelSU-Next NoMount"
@@ -672,9 +696,9 @@ done
 
 # SUSFS variants retain tested root revisions while other presets follow main.
 for suki_preset in \
-  'SukiSU Ultra + KPM (experimental)' \
-  'SukiSU Ultra + SUSFS + KPM (experimental)' \
-  'SukiSU Ultra + SUSFS + NoMount + KPM (experimental)' \
+  'SukiSU Nova + KPM (experimental)' \
+  'SukiSU Nova + SUSFS + KPM (experimental)' \
+  'SukiSU Nova + SUSFS + NoMount + KPM (experimental)' \
   'SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)' \
   'ReSukiSU' \
   'ReSukiSU + susfs' \

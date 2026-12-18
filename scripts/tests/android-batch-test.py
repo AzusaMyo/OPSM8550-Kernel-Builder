@@ -11,7 +11,7 @@ import zipfile
 
 scripts = Path(__file__).resolve().parents[1]
 roots = ("SukiSU-Ultra-with-susfs-nomount-KPM", "BakaSU-with-susfs-nomount", "KernelSU-Next-with-susfs-nomount")
-root_inputs = ("SukiSU Ultra + SUSFS + NoMount + KPM (experimental)",
+root_inputs = ("SukiSU Nova + SUSFS + NoMount + KPM (experimental)",
                "BakaSU + SUSFS + NoMount (experimental)", "KernelSU-Next + SUSFS + NoMount (experimental)")
 
 

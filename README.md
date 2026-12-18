@@ -5,6 +5,24 @@ GitHub Actions pipeline for building selected OnePlus Snapdragon 7 Gen 3(SM7550)
 pipeline, validation, packaging, and release automation; kernel sources are
 resolved from upstream repositories at build time.
 
+## Quick start
+
+Open **Actions → Build OnePlus Kernel → Run workflow** and choose three settings.
+
+1. Select the device and source that match your ROM.
+2. Choose a root preset or keep `No root changes`.
+3. Keep `Full build (artifact only)` for a ZIP, or choose another [build mode](#build-modes).
+
+The quick workflow selects the recommended branch and Clang, keeps strict GKI
+module checks and uses the current source revisions. After an upstream update,
+try `Patch/config validation only` before a full build.
+
+Use **Build OnePlus Kernel (Advanced)** for a specific ROM branch or compiler,
+experimental root presets, batch builds, or OnePlus 12 crDroid module and
+source overrides. Both workflows run the same build and packaging jobs.
+Existing CLI calls to `build.yml` keep all eight inputs. Use `build-quick.yml`
+for the three-input form.
+
 ## Supported build profiles
 
 The workflow exposes only device/source combinations that are intentionally
@@ -64,8 +82,9 @@ assignments are not expected to be written back to `.config`; keeping them on
 the make command line matches how the ROM builds its kernel and external
 modules.
 
-The OnePlus 12 crDroid profile has an optional **ROM GKI module compatibility**
-mode for a boot-only custom Image. A custom Image generates a new module signing
+The OnePlus 12 crDroid profile in **Build OnePlus Kernel (Advanced)** has an
+optional **ROM GKI module compatibility** mode for a boot-only custom Image.
+A custom Image generates a new module signing
 key, while the installed ROM keeps its `system_dlkm` GKI modules. On affected
 builds, `rfkill.ko` is rejected with `exports protected symbol rfkill_alloc`,
 which prevents the dependent `qca_cld3_kiwi_v2` Wi-Fi driver from loading.
@@ -110,7 +129,7 @@ safely.
 
 ## Build modes
 
-`Build OnePlus Kernel` offers three modes:
+Both workflows offer three modes:
 
 - `Patch/config validation only` clones exact upstream revisions, applies the
   selected KernelSU/KPM/SUSFS/NoMount/ZeroMount integration, verifies the final
@@ -151,7 +170,7 @@ The OnePlus 11 / 12R crDroid profile passes the common OPlus DTB flag and both
 the Salami and Aston device flags on every make invocation, matching the
 upstream device configurations for the shared kernel image.
 
-To build both Android versions in one run, select
+To build both Android versions in one run, open **Build OnePlus Kernel (Advanced)** and select
 **`Build Android 16 + 17 (crDroid batch)`** in the **branch mode** dropdown.
 Use one of the three crDroid profiles (Nord CE4, OnePlus 11 / 12R, or OnePlus
 12). The workflow starts separate `16.0` and `17.0` jobs, each resolving its
@@ -170,7 +189,8 @@ source families are rejected early because their Android branch names differ.
 
 ## Root integrations
 
-Available workflow presets:
+The quick workflow includes all baseline and supported presets. **Build OnePlus
+Kernel (Advanced)** also includes experimental presets and both root batches.
 
 | Preset | Integration | Status |
 | --- | --- | --- |
@@ -185,10 +205,10 @@ Available workflow presets:
 | `FinaSU + SUSFS (experimental)` | FinaSU with SUSFS Inline hooks | Experimental |
 | `FinaSU + NoMount (experimental)` | FinaSU with built-in NoMount | Experimental |
 | `FinaSU + SUSFS + NoMount (experimental)` | FinaSU with SUSFS Inline and built-in NoMount | Experimental |
-| `SukiSU Ultra + KPM (experimental)` | SukiSU Ultra with KPM | Experimental |
-| `SukiSU Ultra + SUSFS + KPM (experimental)` | SukiSU Ultra with SUSFS and KPM | Experimental |
+| `SukiSU Nova + KPM (experimental)` | SukiSU Nova with KPM | Experimental |
+| `SukiSU Nova + SUSFS + KPM (experimental)` | SukiSU Nova with SUSFS and KPM | Experimental |
 | `SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)` | SukiSU Ultra with SUSFS, ZeroMount, and KPM | Experimental |
-| `SukiSU Ultra + SUSFS + NoMount + KPM (experimental)` | SukiSU Ultra with SUSFS, NoMount, and KPM | Experimental |
+| `SukiSU Nova + SUSFS + NoMount + KPM (experimental)` | SukiSU Nova with SUSFS, NoMount, and KPM | Experimental |
 | `BakaSU` | BakaSU | Supported |
 | `BakaSU + SUSFS` | BakaSU with SUSFS | Supported |
 | `BakaSU + SUSFS + ZeroMount (experimental)` | BakaSU with SUSFS and ZeroMount | Experimental |
@@ -260,9 +280,11 @@ all three builds under the same immutable release tag.
 With Android 16 + 17 batch mode, the same root matrix runs once per Android
 version and publishes all six builds under that tag.
 
-The KPM-only preset uses SukiSU Nova v3.0.0. The SUSFS KPM presets without
-ZeroMount use Nova's native SUSFS `builtin-new` revision `5a3ec414`. Existing
-preset names continue to work. These builds expose manager UAPI 6.
+The KPM-only preset uses [SukiSU Nova v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0). The SUSFS KPM presets without
+ZeroMount use Nova's native SUSFS `builtin-new` revision `5a3ec414`. These builds expose manager UAPI 6.
+The resolver still accepts the old Ultra names for these three presets.
+They keep their existing `SukiSU-Ultra-*` package identifiers. Use the Nova
+labels when dispatching the advanced workflow.
 
 Nova uses the checksum-pinned KernelPatch 0.14.0 Linux tool with an ABI 2
 payload built from KernelPatch source revision `1c5b6089`. The released
@@ -277,8 +299,9 @@ snapshots to match its command dispatcher.
 
 ZeroMount presets retain the driver and SUSFS v2.3.0 combinations that match
 the VFS patches. The BakaSU and SukiSU ZeroMount variants apply the reviewed
-manager UAPI 5 and 6 backports respectively. SukiSU's ZeroMount variant uses
-the checksum-pinned KernelPatch 0.13.9 tool and payload.
+manager UAPI 5 and 6 backports respectively. The SukiSU ZeroMount preset keeps the Ultra name
+because it pins [the pre-rename driver](https://github.com/SukiSU-Nova/SukiSU-Nova/blob/7fbbb1f12e2410b69c8ebf958be84f165b8d0c93/docs/README.md)
+and uses the checksum-pinned KernelPatch 0.13.9 tool and payload.
 
 Patch/config validation uses the runner's distribution Clang, LLD, and LLVM
 binutils; full builds use the selected pinned AOSP toolchain.
@@ -293,7 +316,7 @@ safe to stack without device-specific runtime testing.
 SUSFS branches are selected from the SoC and Android/kernel branch. The crDroid
 Android 17 `vfs_statx()` compatibility fix preserves its `vfs_getattr()` error
 path when applying the reviewed 5.15 SUSFS hunk. Known vendor include drift
-and the current SukiSU Ultra UTS-spoof, KPM resolver, kernel-umount,
+and the SukiSU UTS-spoof, KPM resolver, kernel-umount,
 and allowlist drift are repaired only for explicitly recognized conflicts. The
 compatibility checks keep the KPM symbol resolver linked and initialized and
 preserve SukiSU's WebView zygote policy after the SUSFS patch. Unknown patch
@@ -313,19 +336,15 @@ NoMount integration resolves `master`, enables `CONFIG_NOMOUNT=y`, and
 checks both source wiring and kernel object signatures. NoMount hooks VFS
 operations and is marked experimental by its upstream project, so it remains
 an explicit opt-in instead of changing existing build presets.
-SukiSU Ultra SUSFS presets also enable and verify
+SukiSU SUSFS presets also enable and verify
 `CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`. The kernel build filters exact
 symbol names when generating kallsyms.
 
-## Quick start
+## Manual branch selection
 
-1. Open `Actions` -> `Build OnePlus Kernel` -> `Run workflow`.
-2. Select one device/source profile.
-3. Keep automatic branch and Clang selection unless testing a known branch.
-4. Select the root integration.
-5. Start with `Patch/config validation only` after an upstream update, then run
-   a full build when validation passes.
-6. Use release mode only for an artifact you intend to keep or distribute.
+In **Build OnePlus Kernel (Advanced)**, choose `I want to select the branch myself`
+and pick a branch that matches the installed ROM. Keep Clang on **Recommended**
+unless you need a specific compiler.
 
 Manually selected branch names are validated with Git before they are written
 to GitHub Actions environment files. Every kernel, modules, root implementation,
@@ -514,7 +533,7 @@ the integration test result.
 
 Each group installs dependencies and fetches its
 kernel and modules commits once. Every integration gets a fresh checkout
-backed by those shared Git objects. KernelSU-Next + SUSFS + NoMount, SukiSU Ultra + SUSFS +
+backed by those shared Git objects. KernelSU-Next + SUSFS + NoMount, SukiSU Nova + SUSFS +
 NoMount + KPM
 (including the crDroid OnePlus 12 / Android 6.1 vendor include drift),
 and BakaSU + SUSFS + NoMount are validated on representative SM7550 (including
@@ -539,7 +558,7 @@ BakaSU ZeroMount also runs against the SM8550 crDroid source.
 - NoMount and ZeroMount modify VFS behavior and their upstreams label them
   experimental. Test their opt-in presets on a recoverable device before
   distributing them.
-- KPM dynamically patches kernel behavior at runtime. Treat all SukiSU Ultra
+- KPM dynamically patches kernel behavior at runtime. Treat all SukiSU
   presets as experimental and test them only on a recoverable device.
 - Runtime performance tuning is intentionally left at upstream/vendor config
   defaults. Options such as KASAN, LTO mode, scheduler changes, and compiler

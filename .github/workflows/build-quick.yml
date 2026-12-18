@@ -1,0 +1,64 @@
+name: Build OnePlus Kernel
+run-name: >-
+  ${{ inputs.build_profile }} | ${{ inputs.root_solution }} | ${{ inputs.build_mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_profile:
+        description: Device and source (automatic branch and Clang)
+        required: true
+        type: choice
+        default: SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
+        options:
+          - SM7550 | OnePlus Nord CE4 | development
+          - SM7550 | OnePlus Nord CE4 | crDroid (recommended for crDroid)
+          - SM8450 | OnePlus 10 Pro | OnePlus official
+          - SM8450 | OnePlus 10T / Ace Pro | LineageOS community
+          - SM8550 | OnePlus 11 | OnePlus official
+          - SM8550 | OnePlus 11 | LunarisOS
+          - SM8550 | OnePlus 11 / 12R | LineageOS (recommended)
+          - SM8550 | OnePlus 11 / 12R | crDroid
+          - SM8550 | OnePlus 12R | OnePlus official
+          - SM8550 | OnePlus 12R | development
+          - SM8550 | OnePlus 12R | Lunaris-AOSP
+          - SM8650 | OnePlus 12 | OnePlus official
+          - SM8650 | OnePlus 12 | LineageOS (recommended)
+          - SM8650 | OnePlus 12 | crDroid
+      root_solution:
+        description: Root preset
+        required: true
+        type: choice
+        default: No root changes
+        options:
+          - No root changes
+          - Official KernelSU
+          - KernelSU-Next
+          - KernelSU-Next + SUSFS
+          - KowSU
+          - BakaSU
+          - BakaSU + SUSFS
+      build_mode:
+        description: Build mode
+        required: true
+        type: choice
+        default: Full build (artifact only)
+        options:
+          - Patch/config validation only
+          - Full build (artifact only)
+          - Full build and publish release
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    # Only the called workflow's release job requests these extra permissions.
+    permissions:
+      actions: read
+      contents: write
+    with:
+      build_profile: ${{ inputs.build_profile }}
+      root_solution: ${{ inputs.root_solution }}
+      build_mode: ${{ inputs.build_mode }}

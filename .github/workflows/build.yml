@@ -1,8 +1,33 @@
-name: Build OnePlus Kernel
+name: Build OnePlus Kernel (Advanced)
 run-name: >-
   ${{ inputs.build_profile }} | ${{ inputs.root_solution }} | ${{ inputs.build_mode }}${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && ' | A16 + A17' || '' }}
 
 on:
+  workflow_call:
+    inputs:
+      build_profile:
+        required: true
+        type: string
+      root_solution:
+        required: true
+        type: string
+      build_mode:
+        required: true
+        type: string
+      branch_mode:
+        type: string
+        default: Use the recommended branch automatically
+      kernel_branch:
+        type: string
+        default: "17.0"
+      clang_choice:
+        type: string
+        default: Recommended (auto-select based on branch)
+      rom_gki_module_compat:
+        type: string
+        default: Strict GKI module checks (default)
+      op12_a16_source_commits:
+        type: string
   workflow_dispatch:
     inputs:
       build_profile:
@@ -99,10 +124,10 @@ on:
           - FinaSU + SUSFS (experimental)
           - FinaSU + NoMount (experimental)
           - FinaSU + SUSFS + NoMount (experimental)
-          - SukiSU Ultra + KPM (experimental)
-          - SukiSU Ultra + SUSFS + KPM (experimental)
+          - SukiSU Nova + KPM (experimental)
+          - SukiSU Nova + SUSFS + KPM (experimental)
           - SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)
-          - SukiSU Ultra + SUSFS + NoMount + KPM (experimental)
+          - SukiSU Nova + SUSFS + NoMount + KPM (experimental)
           - BakaSU
           - BakaSU + SUSFS
           - BakaSU + SUSFS + ZeroMount (experimental)
@@ -159,7 +184,7 @@ jobs:
           INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat }}
           INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits }}
           MATRIX_KERNEL_BRANCHES: ${{ inputs.branch_mode == 'Build Android 16 + 17 (crDroid batch)' && '["16.0","17.0"]' || '["selected"]' }}
-          MATRIX_ROOT_SOLUTIONS: ${{ inputs.root_solution == 'Build all 3 featured SUSFS variants (batch)' && '["SukiSU Ultra + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' || inputs.root_solution == 'Build all 3 ZeroMount variants (batch)' && '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' || format('["{0}"]', inputs.root_solution) }}
+          MATRIX_ROOT_SOLUTIONS: ${{ inputs.root_solution == 'Build all 3 featured SUSFS variants (batch)' && '["SukiSU Nova + SUSFS + NoMount + KPM (experimental)","BakaSU + SUSFS + NoMount (experimental)","KernelSU-Next + SUSFS + NoMount (experimental)"]' || inputs.root_solution == 'Build all 3 ZeroMount variants (batch)' && '["SukiSU Ultra + SUSFS + ZeroMount + KPM (experimental)","BakaSU + SUSFS + ZeroMount (experimental)","KernelSU-Next + SUSFS + ZeroMount (experimental)"]' || format('["{0}"]', inputs.root_solution) }}
         run: bash scripts/plan-build.sh
 
   sources:
