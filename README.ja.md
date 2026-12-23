@@ -5,7 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/AzusaMyo/OPSM8550-Kernel-Builder?include_prereleases&sort=date)](https://github.com/AzusaMyo/OPSM8550-Kernel-Builder/releases)
 [![License](https://img.shields.io/github/license/AzusaMyo/OPSM8550-Kernel-Builder)](LICENSE)
 
-[English](README.md) · [简体中文](README.zh-CN.md) · **日本語**
+[English](README.md) · [繁體中文](README.zh-TW.md) · **日本語**
 
 Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 Gen 3（SM8650）を搭載した一部の OnePlus 端末向けに、GitHub Actions で GKI カーネルをビルドするパイプラインです。KernelSU-Next、BakaSU、SukiSU、FinaSU などの root 実装と、SUSFS / NoMount / ZeroMount アドオンを任意で組み込めます。カーネルとモジュールのソースはビルド時に上流リポジトリから取得され、正確なコミットに固定されます。各ビルドでは、端末チェック付きの AnyKernel3 ZIP、カーネル `Image`、ビルド情報、チェックサムが生成されます。
 

@@ -5,7 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/AzusaMyo/OPSM8550-Kernel-Builder?include_prereleases&sort=date)](https://github.com/AzusaMyo/OPSM8550-Kernel-Builder/releases)
 [![License](https://img.shields.io/github/license/AzusaMyo/OPSM8550-Kernel-Builder)](LICENSE)
 
-**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+**English** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
 GitHub Actions pipeline that builds GKI kernels for selected OnePlus phones on
 Snapdragon 7 Gen 3 (SM7550), 8 Gen 1 (SM8450), 8 Gen 2 (SM8550) and 8 Gen 3
