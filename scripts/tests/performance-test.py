@@ -35,6 +35,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not ready(stale, 0, 99) and not ready(stale, 0, 100, "0")
     assert ready(stale, 65, 35, "70")
 
+    stamp = root / "link-start"
+    for marker in ("  LTO     vmlinux.o", "  LD      vmlinux.o", "  LD      vmlinux", "  LD      out/vmlinux"):
+        stamp.unlink(missing_ok=True)
+        trace = f"  CC      init/main.o\n{marker}\n  MODPOST vmlinux.symvers\n"
+        actual = subprocess.check_output(
+            ["bash", "-c", '. "$1"; measure_kernel_link "$2"', "test", scripts / "lib/build-monitor.sh", stamp],
+            input=trace, text=True)
+        assert trace == actual and int(stamp.read_text()) > 0
+
     report = scripts / "build-report.py"
     env.update(SOC="soc", CCACHE_KEY_PREFIX="key", PROFILE_ID="phone", KSU_TYPE="None",
                KERNEL_BRANCH="17.0", CLANG_VERSION="clang-test", KERNEL_COMMIT="a",

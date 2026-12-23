@@ -451,7 +451,7 @@ Clang version. A miss starts one download before the matrix. Each consumer
 still checks the compiler and can recover from an unavailable or corrupt cache.
 
 **Compare build performance** records elapsed seconds, ccache hits and size,
-and sampled RAM and swap. Final link time runs from the first `LD vmlinux.o`
+and sampled RAM and swap. Final link time runs from the first `LTO vmlinux.o`, `LD vmlinux.o`
 or `LD vmlinux` marker through Image creation and is included in compile time.
 An absent marker displays a dash. Source and compiler preparation overlap.
 The `build-history` artifact keeps up to 200 recent configurations for 60 days.

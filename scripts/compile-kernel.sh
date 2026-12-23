@@ -337,12 +337,7 @@ if ! (
     echo "[build] Full LTO memory.high set to ${memory_high_mib} MiB."
   fi
   exec make -j"$(nproc)" "${MAKE_ARGS[@]}" Image
-) 2>&1 | awk '
-  !seen && /^[[:space:]]*LD[[:space:]]+([^[:space:]]*\/)?vmlinux([.]o)?[[:space:]]*$/ {
-    print systime() > "out/link-start"; close("out/link-start"); seen=1
-  }
-  {print; fflush()}
-' | tee build.log; then
+) 2>&1 | measure_kernel_link out/link-start | tee build.log; then
   COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
   ccache --show-stats || true
   echo "==== BUILD ERROR SUMMARY ===="
@@ -358,8 +353,9 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   {
     echo "config_seconds=$CONFIG_SECONDS"
     echo "compile_seconds=$COMPILE_SECONDS"
-    if [[ -s out/link-start ]]; then
-      echo "link_seconds=$((COMPILE_STARTED_AT + COMPILE_SECONDS - $(<out/link-start)))"
+    if [[ -s out/link-start ]] && read -r link_start < out/link-start &&
+        [[ "$link_start" =~ ^[1-9][0-9]{8,10}$ ]] && (( link_start >= COMPILE_STARTED_AT )); then
+      echo "link_seconds=$((COMPILE_STARTED_AT + COMPILE_SECONDS - link_start))"
     fi
   } >> "$GITHUB_OUTPUT"
 fi

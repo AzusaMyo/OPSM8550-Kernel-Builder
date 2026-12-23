@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
 # Resource samples for full builds and an EXIT summary for every build mode.
+# Full LTO can spend minutes on vmlinux.o before the first LD line.
+measure_kernel_link() {
+  awk -v stamp="$1" '
+    !seen && /^[[:space:]]*(LTO|LD)[[:space:]]+([^[:space:]]*\/)?vmlinux([.]o)?[[:space:]]*$/ {
+      print systime() > stamp
+      close(stamp)
+      seen=1
+    }
+    { print; fflush() }
+  '
+}
+
 start_resource_monitor() {
   (
     sleep_pid=""
