@@ -115,8 +115,17 @@ on:
         options:
           - Strict GKI module checks (default)
           - Use existing ROM system_dlkm modules (experimental)
+      share_sources:
+        description: Share source packs across root variants for this run
+        required: false
+        type: boolean
+        default: false
+      source_commits:
+        description: "Optional for any explicit single branch. Enter kernel SHA and modules SHA separated by a space"
+        required: false
+        type: string
       op12_a16_source_commits:
-        description: "Optional for manual OP12 crDroid 16.0 builds: full kernel SHA, then full modules SHA, separated by a space"
+        description: "Legacy OP12 crDroid 16.0 pins only. Leave empty when using source_commits"
         required: false
         type: string
 
@@ -138,4 +147,6 @@ jobs:
       root_addons: ${{ inputs.root_addons }}
       build_mode: ${{ inputs.build_mode }}
       rom_gki_module_compat: ${{ inputs.rom_gki_module_compat }}
+      share_sources: ${{ inputs.share_sources }}
+      source_commits: ${{ inputs.source_commits }}
       op12_a16_source_commits: ${{ inputs.op12_a16_source_commits }}

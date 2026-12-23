@@ -91,3 +91,19 @@ git_checkout_pinned_commit() {
     return 1
   fi
 }
+
+# A valid object in a shared repository can belong to a different phone or ROM.
+verify_branch_commit() {
+  local repo="$1" branch="$2" commit="$3" head slug
+  head="$(git_resolve_branch_commit "$repo" "$branch")" || return 1
+  [[ "$commit" != "$head" ]] || return 0
+  slug="${repo#https://github.com/}"
+  slug="${slug%.git}"
+  if [[ "$repo" != https://github.com/* || ! "$slug" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] ||
+     ! curl -fsSL --retry 2 --connect-timeout 10 --max-time 30 \
+       "https://api.github.com/repos/$slug/compare/$commit...$head?per_page=1" |
+       jq -e --arg commit "$commit" '.status == "ahead" and .merge_base_commit.sha == $commit' >/dev/null; then
+    echo "::error::Cannot verify $commit on $repo ($branch). Check the source pair and branch."
+    return 1
+  fi
+}

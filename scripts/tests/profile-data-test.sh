@@ -64,7 +64,7 @@ diff -u <(dispatch_menu "$WORKFLOW_FILE") <(dispatch_menu "$ADVANCED_WORKFLOW") 
   || fail "main and advanced workflows must keep build_profile, root_solution, root_addons, and build_mode synchronized"
 assert_eq $'build_profile\nkernel_branch\nroot_solution\nroot_addons\nbuild_mode' \
   "$(dispatch_inputs "$WORKFLOW_FILE")" "main build workflow inputs"
-assert_eq $'build_profile\nkernel_branch\nclang_choice\nroot_solution\nroot_addons\nbuild_mode\nrom_gki_module_compat\nop12_a16_source_commits' \
+assert_eq $'build_profile\nkernel_branch\nclang_choice\nroot_solution\nroot_addons\nbuild_mode\nrom_gki_module_compat\nshare_sources\nsource_commits\nop12_a16_source_commits' \
   "$(dispatch_inputs "$ADVANCED_WORKFLOW")" "advanced build workflow inputs"
 grep -Fxq '    uses: ./.github/workflows/build.yml' "$ADVANCED_WORKFLOW" \
   || fail "advanced build workflow must use the shared build workflow"

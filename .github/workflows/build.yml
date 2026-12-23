@@ -26,6 +26,12 @@ on:
       rom_gki_module_compat:
         type: string
         default: Strict GKI module checks (default)
+      share_sources:
+        type: boolean
+        default: false
+      source_commits:
+        type: string
+        default: ""
       op12_a16_source_commits:
         type: string
         default: ""
@@ -116,6 +122,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       expected_packages: ${{ steps.plan.outputs.expected_packages }}
       source_matrix: ${{ steps.plan.outputs.source_matrix }}
+      clang_matrix: ${{ steps.plan.outputs.clang_matrix }}
 
     steps:
       - name: Checkout pipeline
@@ -133,13 +140,50 @@ jobs:
           INPUT_ROOT_ADDONS: ${{ inputs.root_addons || 'None' }}
           INPUT_BUILD_MODE: ${{ inputs.build_mode }}
           INPUT_ROM_GKI_MODULE_COMPAT: ${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}
+          INPUT_SOURCE_COMMITS: ${{ inputs.source_commits || '' }}
           INPUT_OP12_A16_SOURCE_COMMITS: ${{ inputs.op12_a16_source_commits || '' }}
         run: bash scripts/plan-build.sh
+
+  compilers:
+    name: Warm ${{ matrix.version }}
+    needs: plan
+    if: >-
+      inputs.build_mode != 'Patch/config validation only' &&
+      vars.KERNEL_WARM_CLANG != 'false' && needs.plan.outputs.clang_matrix != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.clang_matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for an existing compiler without downloading it
+        id: lookup
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: toolchains/${{ matrix.version }}
+          key: ${{ runner.os }}-aosp-clang-v4-${{ matrix.version }}-${{ matrix.pin }}-${{ hashFiles('scripts/download-clang.sh') }}-warm-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-aosp-clang-v4-${{ matrix.version }}-${{ matrix.pin }}-${{ hashFiles('scripts/download-clang.sh') }}-
+          lookup-only: true
+      - name: Prepare one validated compiler for all consumers
+        if: steps.lookup.outputs.cache-matched-key == ''
+        env:
+          CLANG_VERSION: ${{ matrix.version }}
+        run: timeout -k 30s 12m bash scripts/download-clang.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.lookup.outputs.cache-matched-key == ''
+        with:
+          path: toolchains/${{ matrix.version }}
+          key: ${{ steps.lookup.outputs.cache-primary-key }}
 
   sources:
     name: Share source packs (${{ matrix.kernel_branch }})
     needs: plan
-    if: vars.KERNEL_SHARE_SOURCES == 'true' && needs.plan.outputs.source_matrix != '[]'
+    if: (inputs.share_sources || vars.KERNEL_SHARE_SOURCES == 'true') && needs.plan.outputs.source_matrix != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     continue-on-error: true
@@ -166,7 +210,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.root_solution }}${{ matrix.kernel_branch != 'selected' && format(' | {0}', matrix.kernel_branch) || '' }}
-    needs: [plan, sources]
+    needs: [plan, sources, compilers]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -175,7 +219,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix).include }}
     concurrency:
-      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}-${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}-${{ inputs.op12_a16_source_commits || '' }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
+      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}-${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}-${{ inputs.share_sources || false }}-${{ inputs.source_commits || inputs.op12_a16_source_commits || '' }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
       cancel-in-progress: true
 
     env:
@@ -335,6 +379,7 @@ jobs:
         run: |
           trap 'echo "- Packaging took ${SECONDS}s" >> "$GITHUB_STEP_SUMMARY"' EXIT
           bash scripts/make-anykernel-zip.sh
+          echo "package_seconds=${SECONDS}" >> "$GITHUB_OUTPUT"
 
       - name: Check the ZIP against the planned device and boot installer
         if: inputs.build_mode != 'Patch/config validation only'
@@ -389,20 +434,36 @@ jobs:
             ${{ github.workspace }}/${{ steps.resolve.outputs.soc }}/out/Module.symvers
             ${{ github.workspace }}/${{ steps.resolve.outputs.soc }}/out/vmlinux.symvers
 
+      - name: Record build performance
+        id: performance
+        if: success() && inputs.build_mode != 'Patch/config validation only'
+        continue-on-error: true
+        env:
+          CHECKOUT_SECONDS: ${{ steps.prepare.outputs.checkout_seconds }}
+          COMPILER_SECONDS: ${{ steps.prepare.outputs.compiler_seconds }}
+          CONFIG_SECONDS: ${{ steps.compile.outputs.config_seconds }}
+          COMPILE_SECONDS: ${{ steps.compile.outputs.compile_seconds }}
+          LINK_SECONDS: ${{ steps.compile.outputs.link_seconds }}
+          PACKAGE_SECONDS: ${{ steps.package.outputs.package_seconds }}
+        run: CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" ccache --print-stats | python3 scripts/build-report.py record
+
+      - name: Save variant timing
+        if: steps.performance.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timing-${{ github.run_attempt }}-${{ matrix.variant }}
+          path: metrics.json
+          retention-days: 14
+
       - name: Check for cached objects
         id: cache-check
         env:
           RESTORED_KEY: ${{ steps.ccache-restore.outputs.cache-matched-key }}
-        if: always() && !startsWith(steps.ccache-restore.outputs.cache-matched-key, env.CCACHE_WEEK) && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true'
-        run: |
-          # A previous week may already hold this exact input snapshot.
-          if [[ "${RESTORED_KEY##*-sources-}" == "${CCACHE_KEY##*-sources-}" ]]; then
-            echo "Reusing the existing snapshot for unchanged inputs."
-            exit 0
-          fi
-          if [[ -d .ccache && -n "$(find .ccache -type f -name '*R' -print -quit)" ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          REFRESH_BELOW: ${{ vars.KERNEL_CCACHE_REFRESH_BELOW || '60' }}
+        if: always() && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true'
+        run: bash scripts/check-ccache.sh
 
       - name: Save ccache
         if: always() && inputs.build_mode != 'Patch/config validation only' && steps.compile.outcome == 'success' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-restore.outputs.cache-primary-key != '' && steps.cache-check.outputs.ready == 'true'
@@ -410,6 +471,43 @@ jobs:
         with:
           path: .ccache
           key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+
+  performance:
+    name: Compare build performance
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.build_mode != 'Patch/config validation only' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Retrieve timings across attempts and previous baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -p 'timing-*' -D incoming
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=build-history&per_page=100" |
+            jq -r --arg branch "$GITHUB_REF_NAME" --argjson run "$GITHUB_RUN_ID" '
+              [.artifacts[] | select(.expired == false) | .workflow_run |
+                select(.head_branch == $branch and .id < $run and .head_repository_id == .repository_id)]
+              | max_by(.id).id // empty')" || previous=""
+          if [[ -n "$previous" ]]; then
+            gh run download "$previous" -n build-history -D baseline ||
+              echo "::warning::Previous build history unavailable"
+          fi
+      - name: Compare successful variants
+        run: python3 scripts/build-report.py incoming baseline/history.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-history
+          path: history.json
+          overwrite: true
+          retention-days: 60
 
   release:
     name: Publish GitHub Release

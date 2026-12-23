@@ -318,6 +318,8 @@ fi
 BUILD_PHASE="kernel compilation"
 COMPILE_STARTED_AT="$(date +%s)"
 start_resource_monitor
+# Record the start of the final kernel link, including LTO where enabled.
+# Preserve make's output and pipefail status even when Kbuild omits the marker.
 if ! (
   if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] && grep -Fxq 'CONFIG_LTO_CLANG_FULL=y' out/.config; then
     # Reclaim memory inside the build scope before Full LTO starves the runner.
@@ -335,7 +337,12 @@ if ! (
     echo "[build] Full LTO memory.high set to ${memory_high_mib} MiB."
   fi
   exec make -j"$(nproc)" "${MAKE_ARGS[@]}" Image
-) 2>&1 | tee build.log; then
+) 2>&1 | awk '
+  !seen && /^[[:space:]]*LD[[:space:]]+([^[:space:]]*\/)?vmlinux([.]o)?[[:space:]]*$/ {
+    print systime() > "out/link-start"; close("out/link-start"); seen=1
+  }
+  {print; fflush()}
+' | tee build.log; then
   COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
   ccache --show-stats || true
   echo "==== BUILD ERROR SUMMARY ===="
@@ -347,6 +354,15 @@ fi
 stop_resource_monitor
 COMPILE_SECONDS=$(($(date +%s) - COMPILE_STARTED_AT))
 
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  {
+    echo "config_seconds=$CONFIG_SECONDS"
+    echo "compile_seconds=$COMPILE_SECONDS"
+    if [[ -s out/link-start ]]; then
+      echo "link_seconds=$((COMPILE_STARTED_AT + COMPILE_SECONDS - $(<out/link-start)))"
+    fi
+  } >> "$GITHUB_OUTPUT"
+fi
 BUILD_PHASE="post-build verification"
 KERNEL_RELEASE="$(make -s "${MAKE_ARGS[@]}" kernelrelease)"
 verify_kernel_release_identity "$KERNEL_RELEASE" "$KERNEL_COMMIT"

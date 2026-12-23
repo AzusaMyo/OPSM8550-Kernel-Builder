@@ -8,6 +8,13 @@ prepare_input() {
   shift
   "$@" || status=$?
   printf -- '- %s took %ss (exit %s)\n' "$label" "$((SECONDS - started))" "$status" >> "${GITHUB_STEP_SUMMARY:?}"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    if [[ "$label" == "Clang preparation" ]]; then
+      echo "compiler_seconds=$((SECONDS - started))" >> "$GITHUB_OUTPUT"
+    else
+      echo "checkout_seconds=$((SECONDS - started))" >> "$GITHUB_OUTPUT"
+    fi
+  fi
   return "$status"
 }
 

@@ -91,6 +91,9 @@ fi
     assert len(calls.read_text().splitlines()) == 5
     env["BUILD_PLAN"] = plan["matrix"]
     jobs = json.loads(plan["matrix"])["include"]
+    compilers = json.loads(plan["clang_matrix"])
+    assert {c["version"] for c in compilers} == {"clang-r563880c", "clang-r584948"}
+    assert len(compilers) == 2 and all(len(c["pin"]) == 16 for c in compilers)
     sources = json.loads(plan["source_matrix"])
     assert [source["kernel_branch"] for source in sources] == ["16.0", "17.0"]
     assert all(source["lock"]["KERNEL_CLONE_DIR"] == "sm8650" for source in sources)
@@ -115,6 +118,7 @@ fi
                   INPUT_OP12_A16_SOURCE_COMMITS="3"*40 + " " + "4"*40)
     subprocess.run(["bash", str(scripts / "plan-build.sh")], env=pinned, check=True)
     assert read_env(output)["source_matrix"] == "[]"
+    assert read_env(output)["clang_matrix"] == "[]"
     single, = json.loads(read_env(output)["matrix"])["include"]
     assert single["variant"] == "None" and single["lock"]["ANDROID_BATCH_BUILD"] == "0"
     assert single["integrations"] == dict(susfs_commit="", zeromount_patch_commit="",
@@ -189,6 +193,34 @@ fi
         )
         assert bad_run.returncode != 0 and not output.exists()
     assert len(calls.read_text().splitlines()) == 18  # Invalid root+addon pairs fail before any git call
+    # Generic source pairs must belong to the selected repos and branches.
+    curl = bin_dir / "curl"
+    curl.write_text("""#!/bin/sh
+printf '{"status":"%s","merge_base_commit":{"sha":"%s"}}' "$ANCESTRY" "$ANCESTOR"
+""")
+    curl.chmod(0o755)
+    generic = dict(unified_base, INPUT_BUILD_PROFILE="SM8550 | OnePlus 11 / 12R | crDroid",
+                   INPUT_ROOT_SOLUTION="No root changes", INPUT_KERNEL_BRANCH="17.0",
+                   INPUT_SOURCE_COMMITS="3"*40 + " " + "2"*40, ANCESTRY="ahead", ANCESTOR="3"*40,
+                   INPUT_CLANG_CHOICE="clang-r563880c (Android 16 / LineageOS 23.2+ era)")
+
+    def pinned_plan(success, **changes):
+        output.unlink(missing_ok=True)
+        result = subprocess.run(["bash", str(scripts / "plan-build.sh")], env={**generic, **changes},
+                                text=True, capture_output=True)
+        assert (result.returncode == 0) == success and output.exists() == success, result
+        if success:
+            assert "recommended compiler is clang-r584948" in result.stdout
+            planned = json.loads(read_env(output)["matrix"])["include"][0]["lock"]
+            assert (planned["KERNEL_COMMIT"], planned["MODULES_COMMIT"]) == ("3"*40, "2"*40)
+
+    pinned_plan(True)
+    pinned_plan(False, ANCESTRY="diverged")
+    pinned_plan(False, ANCESTOR="a"*40)
+    pinned_plan(False, INPUT_KERNEL_BRANCH="Auto (recommended)")
+    pinned_plan(False, INPUT_KERNEL_BRANCH="Android 16 + 17 (crDroid batch)")
+    pinned_plan(False, INPUT_OP12_A16_SOURCE_COMMITS=generic["INPUT_SOURCE_COMMITS"])
+    pinned_plan(False, INPUT_SOURCE_COMMITS="3"*40)
     names, diagnostics, caches, shared_caches = set(), set(), set(), set()
     for root in roots:
         for android in ("16", "17"):

@@ -46,7 +46,7 @@ while IFS= read -r branch; do
   lock="$(jq -Rn '[inputs | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries |
     {PROFILE_ID,TARGET_NAME,DEVICE_CODENAMES,DEVICE_NAMES,SOC,KERNEL_REPO,MODULES_REPO,
      SOURCE_LAYOUT,KERNEL_CLONE_DIR,MODULES_CLONE_DIR,KERNEL_BRANCH,MODULES_BRANCH,KERNEL_COMMIT,MODULES_COMMIT,SUPPORTED_ANDROID_VERSIONS,
-     CLANG_VERSION,ROM_GKI_MODULE_COMPAT,ANDROID_BATCH_BUILD}' < "$tmp/env")"
+     CLANG_VERSION,CLANG_PIN_HASH,ROM_GKI_MODULE_COMPAT,ANDROID_BATCH_BUILD}' < "$tmp/env")"
   android="$(android_build_variant "$batch" "$(jq -r .SUPPORTED_ANDROID_VERSIONS <<< "$lock")")"
   soc="$(jq -er .SOC <<< "$lock")"
   kernel_branch="$(jq -er .KERNEL_BRANCH <<< "$lock")"
@@ -80,6 +80,8 @@ matrix="$(jq -cse 'if length == 0 or length != (unique_by(.variant)|length)
 expected="$(jq -c '[.include[].variant]' <<< "$matrix")"
 sources="$(jq -c '[.include | group_by(.kernel_branch)[] | select(length > 1) | .[0] | {kernel_branch,lock}]' <<< "$matrix")"
 {
+  echo "clang_matrix=$(jq -c '[.include | group_by(.lock.CLANG_VERSION)[] | select(length > 1)
+    | .[0].lock | {version:.CLANG_VERSION, pin:.CLANG_PIN_HASH}]' <<< "$matrix")"
   echo "source_matrix=$sources"
   echo "matrix=$matrix"
   echo "expected_packages=$expected"

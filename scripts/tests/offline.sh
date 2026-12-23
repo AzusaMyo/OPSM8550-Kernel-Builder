@@ -40,6 +40,7 @@ suites=(
   "python3:scripts/tests/android-batch-test.py"
   "python3:scripts/tests/upstream-integrations-test.py"
   "python3:scripts/tests/pipeline-test.py"
+  "python3:scripts/tests/performance-test.py"
 )
 
 pids=()

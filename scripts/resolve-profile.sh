@@ -144,21 +144,39 @@ fi
 MODULES_BRANCH="${MODULES_BRANCH_OVERRIDE:-$KERNEL_BRANCH}"
 infer_android_versions "$KERNEL_BRANCH"
 
+SOURCE_COMMITS="${INPUT_SOURCE_COMMITS:-}"
 OP12_A16_SOURCE_COMMITS="${INPUT_OP12_A16_SOURCE_COMMITS:-}"
 if [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
+  if [[ -n "$SOURCE_COMMITS" ]]; then
+    echo "::error::Specify only one source commit pair."
+    exit 1
+  fi
   if [[ "$PROFILE_ID" != sm8650-oneplus12-crdroid || "$ANDROID_BATCH_BUILD" != 0 ||
         "$KERNEL_BRANCH" != 16.0 ||
         ( "$INPUT_BRANCH_MODE" != 'I want to select the branch myself' && "$INPUT_BRANCH_MODE" != manual ) ]]; then
     echo '::error::OP12 Android 16 source pins require the OnePlus 12 crDroid profile with manual branch 16.0.'
     exit 1
   fi
+  SOURCE_COMMITS="$OP12_A16_SOURCE_COMMITS"
+fi
+if [[ -n "$SOURCE_COMMITS" ]]; then
+  if [[ "$ANDROID_BATCH_BUILD" != 0 || ( "$INPUT_BRANCH_MODE" != manual &&
+        "$INPUT_BRANCH_MODE" != 'I want to select the branch myself' ) ]]; then
+    echo "::error::Choose one explicit kernel branch for source pins."
+    exit 1
+  fi
   source_commit_pair='^([0-9a-f]{40}) +([0-9a-f]{40})$'
-  if [[ ! "$OP12_A16_SOURCE_COMMITS" =~ $source_commit_pair ]]; then
+  if [[ ! "$SOURCE_COMMITS" =~ $source_commit_pair ]]; then
     echo '::error::Enter the full 40-character kernel SHA and modules SHA, in that order, separated by a space.'
     exit 1
   fi
   KERNEL_COMMIT="${BASH_REMATCH[1]}"
   MODULES_COMMIT="${BASH_REMATCH[2]}"
+  # Legacy OP12 pins also support historical, no-longer-advertised branch tips.
+  if [[ -z "$OP12_A16_SOURCE_COMMITS" ]]; then
+    verify_branch_commit "$KERNEL_REPO" "$KERNEL_BRANCH" "$KERNEL_COMMIT"
+    verify_branch_commit "$MODULES_REPO" "$MODULES_BRANCH" "$MODULES_COMMIT"
+  fi
 elif [[ -n "${RESOLVED_SOURCE_FILE:-}" ]]; then
   declare -A source_lock=()
   while IFS='=' read -r key value; do
@@ -186,7 +204,15 @@ else
   MODULES_COMMIT="$(git_resolve_branch_commit "$MODULES_REPO" "$MODULES_BRANCH")"
 fi
 
-resolve_clang_version "$INPUT_CLANG_CHOICE" "$KERNEL_BRANCH"
+auto_clang="Recommended (auto-select based on branch)"
+resolve_clang_version "$auto_clang" "$KERNEL_BRANCH"
+recommended_clang="$CLANG_VERSION"
+if [[ "$INPUT_CLANG_CHOICE" != "$auto_clang" ]]; then
+  resolve_clang_version "$INPUT_CLANG_CHOICE" "$KERNEL_BRANCH"
+  if [[ "$CLANG_VERSION" != "$recommended_clang" ]]; then
+    echo "::warning::Selected $CLANG_VERSION for $KERNEL_BRANCH. The recommended compiler is $recommended_clang."
+  fi
+fi
 if [[ -z "$SUPPORTED_ANDROID_VERSIONS" ]]; then
   if [[ "$INPUT_BUILD_MODE" != 'Patch/config validation only' ]]; then
     echo "::error::Unknown Android version for '$KERNEL_BRANCH'. Select a recognized ROM branch before packaging."
@@ -368,7 +394,7 @@ esac
   echo "- Kernel commit: \`${KERNEL_COMMIT}\`"
   echo "- Modules branch: $MODULES_BRANCH"
   echo "- Modules commit: \`${MODULES_COMMIT}\`"
-  echo "- Clang: $CLANG_VERSION"
+  echo "- Clang: $CLANG_VERSION (recommended $recommended_clang)"
   if [[ -n "$KERNEL_MAKE_FLAGS" ]]; then
     echo "- Device make flags: $KERNEL_MAKE_FLAGS"
   fi
