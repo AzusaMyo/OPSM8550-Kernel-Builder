@@ -1,0 +1,218 @@
+# Devices, sources and branches
+
+[← Back to README](../README.md)
+
+This page explains how each build profile resolves its upstream sources, which
+branches it accepts and the device-specific options it applies. For the short
+profile selection table, see [Choose a build profile](../README.md#choose-a-build-profile).
+
+- [Device ID checks](#device-id-checks)
+- [Profile notes](#profile-notes)
+- [Android version branches](#android-version-branches)
+- [Manual branch selection](#manual-branch-selection)
+- [Reproducing a source pair](#reproducing-a-source-pair)
+- [OnePlus 12 crDroid: ROM GKI module compatibility](#oneplus-12-crdroid-rom-gki-module-compatibility)
+
+## Device ID checks
+
+The workflow exposes only device/source combinations that are intentionally
+configured. This avoids late failures caused by selecting an incompatible SoC
+and source independently.
+
+| Workflow profile | AnyKernel accepted device IDs |
+| --- | --- |
+| `SM7550 \| OnePlus Nord CE4 \| development` | `benz`, `OP5D3FL1`, `CPH2613` |
+| `SM7550 \| OnePlus Nord CE4 \| crDroid (recommended for crDroid)` | `benz`, `OP5D3FL1`, `CPH2613` |
+| `SM8450 \| OnePlus 10 Pro \| OnePlus official` | `negroni`, `OP516EL1`, `OP516FL1` |
+| `SM8450 \| OnePlus 10T / Ace Pro \| LineageOS community` | `ovaltine`, `OP5551L1`, `OP5552L1` |
+| `SM8550 \| OnePlus 11 \| OnePlus official` | `salami`, `OP591BL1`, `OP594DL1` |
+| `SM8550 \| OnePlus 11 \| LunarisOS` | `salami`, `OP591BL1`, `OP594DL1` |
+| `SM8550 \| OnePlus 12R \| OnePlus official` | `aston`, `OP5D35L1` |
+| `SM8550 \| OnePlus 12R \| Lunaris-AOSP` | `aston`, `OP5D35L1` |
+| `SM8550 \| OnePlus 11 / 12R \| LineageOS (recommended)` | OnePlus 11 IDs plus `aston`, `OP5D35L1`, `astonc`, `OP5CF9L1` |
+| `SM8550 \| OnePlus 11 / 12R \| crDroid` | OnePlus 11 IDs plus `aston`, `OP5D35L1`, `astonc`, `OP5CF9L1` |
+| `SM8550 \| OnePlus 12R \| development` | `aston`, `OP5D35L1`, `astonc`, `OP5CF9L1` |
+| `SM8650 \| OnePlus 12 \| OnePlus official` | `waffle`, `OP5929L1`, `OP595DL1` |
+| `SM8650 \| OnePlus 12 \| LineageOS (recommended)` | `waffle`, `OP5929L1`, `OP595DL1` |
+| `SM8650 \| OnePlus 12 \| crDroid` | `waffle`, `OP5929L1`, `OP595DL1` |
+
+Every package accepts both its custom-ROM codename and the device-specific
+stock board IDs published by the corresponding device tree. Generic SoC board
+names such as `taro`, `kalama`, and `pineapple` are deliberately excluded so a
+package cannot pass the check merely because another phone shares its chipset.
+The check remains enabled, and a rejected flash prints all four device values
+reported to AnyKernel so a genuinely missing regional alias can be diagnosed
+safely.
+
+## Profile notes
+
+### OnePlus official sources (10 Pro, 11, 12, 12R)
+
+The official OnePlus 10 Pro, OnePlus 11, and OnePlus 12 profiles recommend
+paired Android 16 sources. The OxygenOS 15 branches remain available in
+manual mode for their corresponding ROMs.
+
+For OnePlus 12R on OxygenOS 16, select `SM8550 | OnePlus 12R | OnePlus official`.
+This profile uses `oneplus/sm8550_b_16.0.0_oneplus_12r` for both official
+source trees and restricts the Android 16 ZIP to the 12R device IDs. Select
+**No root changes** for a build from the official sources without a root
+integration.
+
+### OnePlus 10T / Ace Pro (community)
+
+The OnePlus 10T community source is intentionally labeled `ovaltine`; it is
+not presented as a OnePlus 10 Pro source.
+
+The profile follows the Android 15 `lineage-22.2` default. An explicit root
+preset replaces its bundled KernelSU driver and legacy call sites. The
+community Android 16 tree also requires a separate `gki-modules` checkout
+providing its OPlus drivers. The published `sm8450-modules` branch only
+provides the Qualcomm modules.
+
+### OnePlus Nord CE4
+
+The Nord CE4 source projects store their SM7550/crow device support in
+`sm8550`-named kernel and modules repositories and build it with the Kalama
+GKI fragments plus the benz-specific `CONFIG_OPLUS_DEVICE_DTBS=y` and
+`CONFIG_BENZ_DTB=y` make flags. The profiles keep the real `sm7550` device
+identity in release metadata while resolving that upstream naming explicitly.
+
+Use the dedicated crDroid profile on crDroid: it resolves crDroid's own
+kernel and modules instead of the unrelated development/Lineage branch, which
+is not ABI-compatible with crDroid's first-stage vendor modules.
+
+### OnePlus 11 / 12R crDroid
+
+The OnePlus 11 / 12R crDroid profile passes the common OPlus DTB flag and both
+the Salami and Aston device flags on every make invocation, matching the
+upstream device configurations for the shared kernel image.
+
+### OnePlus 12 LineageOS and crDroid
+
+These profiles reproduce both device-tree make assignments,
+`CONFIG_OPLUS_DEVICE_DTBS=y` from the shared SM8650 BoardConfig and
+`CONFIG_WAFFLE_DTB=y` from the waffle BoardConfig, on every make invocation
+and record them in build provenance. Command-line Kbuild assignments are not
+expected to be written back to `.config`; keeping them on the make command
+line matches how the ROM builds its kernel and external modules.
+
+All OnePlus 12 ZIPs use verified ARM64 tools. MagiskBoot and non-KPM BusyBox
+come from the official Magisk 31.1 APK. Packaging verifies the APK and
+extracted binaries by SHA-256 and checks their ELF architecture.
+
+### LunarisOS (OnePlus 11)
+
+The LunarisOS OnePlus 11 profile follows the kernel source published in the
+LunarisOS OTA metadata. Its maintainer kernel uses `lineage-23.2`, while its
+matching external modules use the `los` branch; the resolver pins both branches
+independently and records both exact commits in the build provenance.
+
+### Lunaris-AOSP (OnePlus 12R)
+
+For Lunaris-AOSP 3.13 on OnePlus 12R (`aston`), select
+`SM8550 | OnePlus 12R | Lunaris-AOSP`. The profile uses the maintainer's
+`lunaris-16.2` kernel and modules branches with AOSP `clang-r563880c`. Select
+**No root changes** to build the baseline kernel with the workflow's standard
+AnyKernel3 package.
+
+## Android version branches
+
+The crDroid profiles (Nord CE4, OnePlus 11 / 12R / Ace 3, and OnePlus 12)
+cover both crDroid 12 (Android 16, branch `16.0`) and crDroid 13 (Android 17,
+branch `17.0`). Automatic branch selection follows the upstream default,
+currently `17.0`, for both the kernel and matching modules.
+
+> [!NOTE]
+> [crDroid 13 is based on Android 17](https://crdroid.net/blog/2026-09-28-crDroid-13-BETA-source-is-now-pushed/),
+> so the ROM major version `13` must not be confused with the Android branch `13.0`.
+
+Android 17 branches select the pinned AOSP `clang-r584948` toolchain to match
+[crDroid's compiler default](https://github.com/crdroidandroid/android_build_soong/blob/17.0/cc/config/global.go).
+Flashable ZIPs enforce `supported.versions=17`. SUSFS and ZeroMount still use
+the devices' GKI kernel families: Android 14 / 5.15 for Nord CE4 and OnePlus
+11 / 12R / Ace 3, and Android 14 / 6.1 for OnePlus 12. The ROM Android version
+does not change those kernel-base mappings.
+
+### Dual-version batch (`Android 16 + 17 (crDroid batch)`)
+
+Select **`Android 16 + 17 (crDroid batch)`** in the **kernel branch** dropdown
+of either workflow with one of the three crDroid profiles. The workflow starts
+separate `16.0` and `17.0` jobs, each resolving its matching kernel/modules
+commits. The main workflow automatically selects `clang-r563880c` for A16 and
+`clang-r584948` for A17. In Advanced / Debug, keeping Clang on
+**Recommended** does the same, while an explicit compiler selection overrides
+both jobs.
+
+- Works with every individual root preset, including FinaSU + SUSFS + NoMount.
+- Combining it with the three-root batch creates six jobs.
+- Package and diagnostics artifacts end in `-A16` or `-A17`; ZIP/Image
+  filenames contain `_A16` or `_A17`; each ZIP accepts only its own Android version.
+- Release mode publishes every variant under one tag with separate build
+  manifests and checksums, even if the two branches point at the same source commit.
+- Other source families are rejected early because their Android branch names differ.
+
+## Manual branch selection
+
+In **Build OnePlus Kernel**, **kernel branch** defaults to `Auto (recommended)`
+and also offers `Android 16 + 17 (crDroid batch)` plus active ROM branches
+(such as `16.0`, `17.0`, `lineage-24.0`, `lineage-23.2`, `lineage-22.2`,
+`seventeen`, `sixteen-qpr2`, and OxygenOS 15). For older Android 12–15 branches
+or custom AOSP Clang overrides, open **Build OnePlus Kernel (Advanced / Debug)**
+and keep Clang on **Recommended** unless you need a specific compiler. A manual
+Clang choice that differs from the branch recommendation emits a warning.
+
+> [!WARNING]
+> The branch menu is shared across sources: selecting LineageOS does not make
+> branches such as `seventeen` or crDroid's `17.0` valid for that repository.
+> Keep `Auto (recommended)`, or select an existing branch that matches the
+> installed ROM. `Auto` follows the recommended upstream branch, which may be
+> newer than the ROM on your phone.
+
+Missing branches fail immediately with a source URL and a selection hint,
+before optional root or patch dependencies are queried. Manually selected
+branch names are validated with Git before they are written to GitHub Actions
+environment files. Every kernel, modules, root implementation, SUSFS, NoMount,
+ZeroMount patch, and AnyKernel input is resolved to an exact commit before
+cloning.
+
+Unknown ROM branches support patch/config validation only. Select a
+recognized branch for a flashable ZIP, because the ZIP's Android version gate
+is inferred from the complete ROM branch name.
+
+## Reproducing a source pair
+
+In Advanced, choose one explicit branch and supply `source_commits` as two
+full lowercase SHA values separated by a space, kernel first. This works
+across all profiles. The planner checks each commit against its branch tip
+or verifies ancestry with the GitHub compare API. An inaccessible comparison,
+unrelated commit, automatic branch or dual-Android batch fails planning.
+
+The older `op12_a16_source_commits` option remains available for historical
+OnePlus 12 crDroid 16.0 revisions. Fill in only one of the two inputs. With
+`op12_a16_source_commits`, choose the OnePlus 12 crDroid profile and branch
+`16.0`, then enter the ROM's full kernel commit and full modules commit
+(kernel first). Each checkout uses its pinned commit and both commits are
+recorded in `build-info.json`. An empty input follows the current branch heads.
+
+These checks cannot establish compatibility with installed ROM modules.
+
+## OnePlus 12 crDroid: ROM GKI module compatibility
+
+**When it matters.** A custom boot-only Image generates a new module signing
+key, while the installed ROM keeps its `system_dlkm` GKI modules. On affected
+builds, `rfkill.ko` is rejected with `exports protected symbol rfkill_alloc`,
+which prevents the dependent `qca_cld3_kiwi_v2` Wi-Fi driver from loading.
+
+**How to use it.** In **Build OnePlus Kernel (Advanced / Debug)**, choose the
+OnePlus 12 crDroid profile and set **ROM GKI module compatibility** to
+`Use existing ROM system_dlkm modules (experimental)`. This disables
+`CONFIG_MODULE_SIG_PROTECT` for that build while retaining module signature
+parsing and module version checks. The chosen mode is recorded in
+`build-info.json` and in the ZIP filename. To test the known `rfkill.ko`
+failure, compare against strict checks with the same source pins and root preset.
+
+> [!CAUTION]
+> This mode allows modules whose signature cannot be verified with this
+> Image's newly generated key, so only use it with ROM modules you trust. It
+> reduces GKI protected-symbol enforcement and does not guarantee
+> compatibility if module CRCs or firmware differ. The default remains strict.
