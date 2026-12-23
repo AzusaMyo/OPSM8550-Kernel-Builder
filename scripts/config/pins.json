@@ -86,12 +86,12 @@
   },
   "finasu": {
     "repo": "https://github.com/LyraVoid/FinaSU.git",
-    "release": "v2.0.6",
-    "commit": "2021267c6a532ebe46354cfeb6211baf15919d13",
-    "nomount_api": "23",
-    "manager_apk": "FinaSU_v2.0.6_33434-release.apk",
-    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.0.6/FinaSU_v2.0.6_33434-release.apk",
-    "manager_apk_sha256": "7bdb0440d9b8cb01b915adc225c6eee0cf3f6d14545f090ac804bd2b4a2c8dad",
+    "release": "v2.1.1",
+    "commit": "19ab34b16668c09dc62a544b1d6f500712c61807",
+    "nomount_api": "24",
+    "manager_apk": "FinaSU_v2.1.1_33448-release.apk",
+    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.1.1/FinaSU_v2.1.1_33448-release.apk",
+    "manager_apk_sha256": "1a0df85ebddd94c90f4d610975e502913244cb980d0d2eb7d25c27282db29e96",
     "manager_cert_size": "0x02cc",
     "manager_cert_sha256": "2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458",
     "susfs_commits": {
@@ -101,10 +101,10 @@
       "gki-android14-6.1": "69b8e734920b8f9ed885ab8d112969719698e242"
     },
     "vendored_nomount_sha256": {
-      "nomount.c": "041c09ba94ab76ab67c25241bda563dd8cdbb6567e476c557909108088cf2813",
-      "nomount.h": "a396b6469fc4912e9d93179ace982468dc466f8b2a83ce6e4b606857b015941c",
+      "nomount.c": "b9082a3b8faadbaa0706e3f1958d7ff8d2b45b23af71aaa18abe5a8e7c975d43",
+      "nomount.h": "38ea56b670e0467216530a568cd8c20013f6ecfe21748e2634e5452e5ba001fb",
       "Kconfig": "68e1d5a393eed6026b071149d0998d1652a598dfbcd4e4cd98f23e178337dbca",
-      "Makefile": "1191fe9ef8e2f3549419fd90a118fbe3d11fc02a04b6353bae0e81be27e03e62"
+      "Makefile": "3a03d919526fd06b61fddb1e2ae60b427632e852c913eb192257ea3392dbd278"
     }
   },
   "susfs": {

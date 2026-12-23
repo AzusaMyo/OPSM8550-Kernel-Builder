@@ -56,7 +56,7 @@ PY
 install_finasu_nomount() {
   local source_dir="$KSU_REPO_DIR/userspace/nomount/kernel/src"
   [[ "$(git -C "$KSU_REPO_DIR" rev-parse HEAD)" == "$FINASU_COMMIT" && "$NOMOUNT_COMMIT" == "$FINASU_COMMIT" ]] || return 1
-  # These are FinaSU's reviewed v2.3.1 sources, paired with the ksud wire ABI.
+  # These are FinaSU's reviewed v2.4.0 sources, paired with the ksud wire ABI.
   (
     cd "$source_dir" || exit 1
     printf '%s  %s\n' \
