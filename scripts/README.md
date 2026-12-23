@@ -6,6 +6,13 @@ Shell implementation used by the GitHub Actions workflows.
 
 | Script | Purpose |
 | --- | --- |
+| `build-local.sh` | Plans, validates or builds one variant in an isolated local directory. |
+| `install-build-dependencies.sh` | Selects the same mode-specific Ubuntu packages for Linux and Actions. |
+| `check-ccache.sh` | Applies the weekly snapshot policy and minimum sample size for early refresh. |
+| `build-report.py` | Records timing and memory data and compares each variant with earlier successful builds. |
+| `release-report.py` | Adds a configuration table and matching previous revision changes to release notes. |
+| `cache-maintenance.py` | Previews superseded ccache entries. Deletion requires `--prune`. |
+| `propose-updates.py` | Writes a shared-pin review and optional patch to a separate directory. |
 | `install-dependencies.sh` | Installs missing packages using the Ubuntu runner’s distribution package sources. |
 | `check-root-updates.sh` | Reports upstream release changes and branch divergence without modifying pins. |
 | `check-upstreams.sh` | Resolves all supported profiles against live upstream refs for the scheduled health workflow. |
@@ -116,6 +123,10 @@ bash scripts/tests/ksu-uapi-test.sh
 bash scripts/check-upstreams.sh
 ```
 
+`tests/performance-test.py` covers cache refresh thresholds, sampled peaks,
+retry selection and history deltas. `tests/maintenance-test.py` exercises
+cleanup scope, candidate filtering, a local validation fixture and release
+comparisons using a simulated GitHub CLI.
 `tests/pipeline-test.py` uses temporary command stubs to test storage bounds,
 existing swap, draft creation, failed uploads, retries, published releases,
 tag mismatches and upstream diffs. It performs no privileged or remote writes.

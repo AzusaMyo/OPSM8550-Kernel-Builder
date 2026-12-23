@@ -1,5 +1,7 @@
 # OnePlus Snapdragon Kernel Builder
 
+[中文使用指南](README.zh-CN.md)
+
 GitHub Actions pipeline for building selected OnePlus Snapdragon 7 Gen 3(SM7550),
 8 Gen 1(SM8450), 8 Gen 2(SM8550), and 8 Gen 3(SM8650) kernels. The repository contains the build
 pipeline, validation, packaging, and release automation; kernel sources are
@@ -21,9 +23,21 @@ experimental, and batch root options plus active branches in one form. After an
 upstream update, try `Patch/config validation only` before a full build.
 
 Use **Build OnePlus Kernel (Advanced / Debug)** (`build-advanced.yml`) only when
-you need legacy Android 12–15 branches, a manual AOSP Clang override, or OnePlus 12
-crDroid GKI module and source-commit overrides. Both workflows run the same
+you need legacy branches, a Clang override, a source commit pair, per-run source
+sharing or the OnePlus 12 crDroid GKI module option. Both workflows run the same
 `build.yml` build, verification, and packaging pipeline.
+
+### Reproduce a source pair
+
+In Advanced, choose one explicit branch and supply `source_commits` as two
+full lowercase SHA values separated by a space, kernel first. This works
+across all profiles. The planner checks each commit against its branch tip
+or verifies ancestry with the GitHub compare API. An inaccessible comparison,
+unrelated commit, automatic branch or dual-Android batch fails planning.
+The existing `op12_a16_source_commits` option remains available for historical
+OnePlus 12 crDroid 16.0 revisions. Leave one of the two inputs empty.
+A manual Clang choice that differs from the branch recommendation emits a
+warning. These checks cannot establish compatibility with installed ROM modules.
 
 ## Supported build profiles
 
@@ -367,6 +381,32 @@ Keep `Auto (recommended)`, or select an existing `lineage-*` branch that
 matches the installed ROM. Missing branches fail immediately with a source URL
 and a selection hint, before optional root or patch dependencies are queried.
 
+## Local builds
+
+Use Bash on an x86-64 Ubuntu 24.04 host with Git, jq, Python 3 and GNU
+coreutils. Run from a Git checkout. Each invocation creates a new working
+directory under `$LOCAL_BUILD_ROOT` or `~/.local/state/oneplus-kernel`.
+Ensure sufficient disk and memory before compilation. Local builds leave
+system swap, SDKs and kernel settings unchanged.
+
+```bash
+bash scripts/build-local.sh --list
+export INPUT_BUILD_PROFILE='SM8550 | OnePlus 11 / 12R | crDroid'
+export INPUT_KERNEL_BRANCH='16.0'
+bash scripts/build-local.sh --plan
+bash scripts/build-local.sh --validate --install-deps
+bash scripts/build-local.sh --install-deps
+```
+
+The optional `--install-deps` uses sudo and Ubuntu APT. Omit it when dependencies
+are installed. The default is a single full build with no root changes and
+strict GKI checks. Set `INPUT_ROOT_SOLUTION`, `INPUT_ROOT_ADDONS`, `INPUT_CLANG_CHOICE`
+or `INPUT_SOURCE_COMMITS` to the corresponding workflow values as needed.
+Each run resolves its own plan. Use explicit source pins for repeat builds.
+The script prints the directory containing `plan.json`, `summary.md` and, after
+a successful full build, the verified `release-assets/`. Publication and batch
+builds remain in Actions.
+
 ## Local checks
 
 Run `bash scripts/tests/offline.sh` from the repository root, then run
@@ -402,7 +442,21 @@ snapshot keyed by the week, source commits and build inputs unless the restored
 snapshot already matches those inputs. Later builds
 reuse a matching weekly snapshot for the same profile, branch, compiler,
 root and compatibility settings. If no weekly snapshot exists, an older
-snapshot can warm the cache. Concurrent cold builds can still race to save.
+snapshot can warm the cache. When inputs change and at least 100 calls are
+cacheable, a hit rate below the configured threshold allows another save
+within the same week. Unchanged inputs reuse their existing snapshot.
+
+Multi-variant full builds check for a cached compiler once per shared
+Clang version. A miss starts one download before the matrix. Each consumer
+still checks the compiler and can recover from an unavailable or corrupt cache.
+
+**Compare build performance** records elapsed seconds, ccache hits and size,
+and sampled RAM and swap. Final link time runs from the first `LD vmlinux.o`
+or `LD vmlinux` marker through Image creation and is included in compile time.
+An absent marker displays a dash. Source and compiler preparation overlap.
+The `build-history` artifact keeps up to 200 recent configurations for 60 days.
+Comparisons use the same Git branch, profile, ROM branch, root, compiler and
+GKI mode. The table flags source changes. Missing history starts a baseline.
 
 ### Optional Actions repository variables
 
@@ -410,8 +464,13 @@ snapshot can warm the cache. Concurrent cold builds can still race to save.
 | --- | --- | --- |
 | `KERNEL_CCACHE_LEVEL` | `6` | Compression level for new objects. Compare `1` or `3` on the same sources and runner type. |
 | `KERNEL_CCACHE_SIZE` | `2G` | Local ccache size limit. Larger caches also increase transfer and storage costs. |
+| `KERNEL_CCACHE_REFRESH_BELOW` | `60` | Same-week refresh threshold in percent. Set to `0` to disable early refresh. |
+| `KERNEL_WARM_CLANG` | `true` | Pre-warm shared compilers on full builds. |
+| `KERNEL_CACHE_PRUNE` | `false` | Allow weekly removal of superseded default-branch ccache snapshots idle for over three days. |
+| `KERNEL_UPDATE_PRS` | `false` | Allow a draft PR for reviewed categories of dependency updates when repository permissions permit. |
 | `KERNEL_SHARE_SOURCES` | `false` | Set to `true` to fetch each branch once when building multiple root variants. |
 
+Advanced also provides a per-run `share_sources` checkbox.
 Source sharing adds one preparation job per shared branch. Each publishes
 Git object packs as a one-day artifact for the current attempt. Each build
 imports the packs into fresh repositories and checks out the planned commits.
@@ -484,9 +543,15 @@ to verify CRCs and compares the embedded Image and manifest byte for byte
 with the standalone files. It checks the manifest against the planned device,
 Android version, branches, commits, compiler, root and compatibility settings.
 The plan also specifies the SUSFS, ZeroMount and AnyKernel3 revisions and
-whether KPM must be enabled. Staging checks the actual ZIP version property,
-the checker script and its invocation before installation. It rejects missing
-or mismatched fields.
+whether KPM must be enabled. Both artifact uploads and release staging check the complete
+`anykernel.sh` against the rendered template, including all device slots and
+active boot settings. They check both helper scripts byte for byte, slot
+detector call sites, and the Android gate before installation.
+
+Release notes include a configuration table and input changes since the
+last matching variant. The lookup searches up to three releases of this
+profile among the 30 most recent releases. Missing history leaves the
+configuration table and per-variant details intact.
 If an older package conflicts with a new plan, rebuild the entire matrix.
 
 The scheduled health check compares recommended profiles with the previous
@@ -498,6 +563,22 @@ not update any pinned versions.
 The same `build-info.json` is embedded in the flashable ZIP. Keep a known-good
 stock boot image available and never flash a package whose device check does
 not match the phone.
+
+### Weekly maintenance
+
+**Review dependency updates and cache usage** runs on Mondays and on manual
+dispatch. Its `dependency-review` artifact contains `review.md` and
+`updates.patch`. A proposal requires a fast-forward within the fetched
+64-commit history and the same shared SUSFS v2.4.0 version. FinaSU and legacy
+pins stay separate. Review the patch and run upstream health before merging.
+Draft PRs require the repository setting allowing Actions to create pull
+requests and `KERNEL_UPDATE_PRS=true`. The workflow never merges changes.
+The upstream health table flags manager UAPI drift for BakaSU and KernelSU-Next.
+
+Cache maintenance previews reclaimable space by default. With explicit opt-in
+it keeps the newest snapshot for each ccache key prefix and cache version,
+preserves recently used entries, and never targets Clang or packaging caches.
+Both write operations are restricted to the default branch.
 
 ## CI security and reliability
 

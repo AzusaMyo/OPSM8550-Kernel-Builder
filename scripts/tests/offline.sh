@@ -41,6 +41,7 @@ suites=(
   "python3:scripts/tests/upstream-integrations-test.py"
   "python3:scripts/tests/pipeline-test.py"
   "python3:scripts/tests/performance-test.py"
+  "python3:scripts/tests/maintenance-test.py"
 )
 
 pids=()

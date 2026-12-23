@@ -65,6 +65,7 @@ case "$2" in
   */Magisk/releases/latest) echo v31.1 ;;
   */releases/latest) exit 1 ;;
   */BakaSU/compare/*) echo "ahead 2 0" ;;
+  */BakaSU/contents/*) echo "static const __u32 KERNEL_SU_UAPI_VERSION = 7;" ;;
   */compare/*) echo "diverged 21 14" ;;
   */commits/*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;;
   *) exit 1 ;;
@@ -72,6 +73,7 @@ esac""")
     advisory = subprocess.check_output(["bash", scripts / "check-root-updates.sh"], env=env, text=True)
     assert "review release" in advisory and "lookup failed" in advisory
     assert "update available (+2)" in advisory and "diverged (+21 / -14)" in advisory
+    assert "UAPI 7 (expected 6)" in advisory
     assert "| Magisk |" in advisory and "| current |" in advisory
     assert "| SUSFS (gki-android14-5.15) |" in advisory and "update available (review manually)" in advisory
     assert "| SUSFS (gki-android14-6.1) |" in advisory

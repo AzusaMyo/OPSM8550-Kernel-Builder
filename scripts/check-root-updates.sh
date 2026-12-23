@@ -18,7 +18,7 @@ check_github_release() {
 }
 
 check_github_commit() {
-  local label="$1" repo="$2" ref="$3" pinned="$4" head comparison status ahead behind url
+  local label="$1" repo="$2" ref="$3" pinned="$4" head comparison status ahead behind url uapi
   head="$(timeout 20 gh api "repos/$repo/commits/$ref" --jq .sha)" || return 1
   [[ "$head" =~ ^[0-9a-f]{40}$ ]] || return 1
   url="https://github.com/$repo/compare/$pinned...$head"
@@ -33,6 +33,16 @@ check_github_commit() {
       diverged|behind) status="$status (+$ahead / -$behind), review manually" ;;
       *) return 1 ;;
     esac
+    if [[ "$label" == BakaSU-with-susfs || "$label" == KernelSU-Next-with-susfs ]]; then
+      uapi="$(timeout 20 gh api "repos/$repo/contents/uapi/supercall.h?ref=$head" \
+        -H 'Accept: application/vnd.github.raw+json' 2>/dev/null |
+        sed -nE 's/^.*KERNEL_SU_UAPI_VERSION( =)? ([0-9]+);?$/\2/p')" || uapi=""
+      if [[ "$uapi" =~ ^[0-9]+$ && "$uapi" != 6 ]]; then
+        status+=", UAPI $uapi (expected 6)"
+      elif [[ "$uapi" != 6 ]]; then
+        status+=", UAPI unverified"
+      fi
+    fi
   fi
   echo "| $label | ${pinned:0:12} | [${head:0:12}]($url) | $status |"
 }

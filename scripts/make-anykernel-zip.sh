@@ -194,6 +194,8 @@ add_anykernel_preflight_diagnostics \
 rm -rf "$ASSET_DIR"
 mkdir -p "$ASSET_DIR"
 
+RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+if [[ "$GITHUB_RUN_ID" == local ]]; then RUN_URL=local; fi
 jq -n \
   --arg profile_id "$PROFILE_ID" \
   --arg target "$TARGET_NAME" \
@@ -244,7 +246,7 @@ jq -n \
   --arg anykernel_magiskboot_version "$MAGISK_TOOLS_VERSION" \
   --arg anykernel_magiskboot_sha256 "$ANYKERNEL_MAGISKBOOT_SHA256" \
   --arg builder_commit "$GITHUB_SHA" \
-  --arg run_url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+  --arg run_url "$RUN_URL" \
   --arg built_at "$BUILD_TIMESTAMP" \
   '{
     profile_id: $profile_id,

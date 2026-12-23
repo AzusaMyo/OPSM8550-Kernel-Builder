@@ -335,32 +335,7 @@ jobs:
           key: ${{ steps.clang-cache.outputs.cache-primary-key }}
 
       - name: Install build dependencies
-        run: |
-          deps=(
-            bc
-            bison
-            build-essential
-            ccache
-            curl
-            dwarves
-            flex
-            git
-            jq
-            libdw-dev
-            libelf-dev
-            libssl-dev
-            python3
-            rsync
-          )
-          if [[ "$BUILD_MODE" == 'Patch/config validation only' ]]; then
-            deps+=(clang lld llvm)
-          else
-            deps+=(cpio lz4 zip)
-            if [[ "${ENABLE_KPM:-0}" == 1 && "${KPM_ABI_VERSION:-}" == 2 ]]; then
-              deps+=(gcc-aarch64-linux-gnu)
-            fi
-          fi
-          bash scripts/install-dependencies.sh "${deps[@]}"
+        run: bash scripts/install-build-dependencies.sh
 
       - name: Apply integrations and build
         id: compile
@@ -548,6 +523,9 @@ jobs:
           BUILD_PLAN: ${{ needs.plan.outputs.matrix }}
           RELEASE_ARTIFACTS: ${{ steps.artifacts.outputs.artifacts }}
         run: bash scripts/stage-release-assets.sh
+
+      - name: Compare verified variants with previous releases
+        run: python3 scripts/release-report.py release-assets
 
       - name: Upload assets and publish release
         run: bash scripts/publish-release.sh

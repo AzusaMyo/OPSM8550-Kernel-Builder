@@ -146,9 +146,9 @@ grep -Fq 'steps.resolve.outputs.clang_pin_hash' "$WORKFLOW_FILE" \
   || fail "workflow Clang cache key must track the resolved URL hash"
 grep -Fq 'steps.resolve.outputs.packaging_tools_key' "$WORKFLOW_FILE" \
   || fail "workflow packaging-tools cache key must track packaging pins"
-grep -Fq 'deps+=(clang lld llvm)' "$WORKFLOW_FILE" \
+grep -Fq 'deps+=(clang lld llvm)' "$SCRIPT_DIR/../install-build-dependencies.sh" \
   || fail "build.yml must install distribution LLVM only in validation mode"
-grep -Fq 'deps+=(gcc-aarch64-linux-gnu)' "$WORKFLOW_FILE" \
+grep -Fq 'deps+=(gcc-aarch64-linux-gnu)' "$SCRIPT_DIR/../install-build-dependencies.sh" \
   || fail "build.yml must install gcc-aarch64-linux-gnu only for ABI 2 KPM builds"
 grep -Fq 'KPM_CACHE_DIR: ${{ github.workspace }}/.packaging-tools' "$WORKFLOW_FILE" \
   || fail "build.yml must pass KPM_CACHE_DIR to compile-kernel.sh"
