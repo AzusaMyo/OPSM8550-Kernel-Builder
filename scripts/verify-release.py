@@ -7,21 +7,44 @@ import sys
 import zipfile
 
 
-def verify_zip(package, android):
+TEMPLATES = Path(__file__).parent / "templates"
+
+
+def verify_installer(script, info):
+    android = info["supported_android_versions"]
+    devices = info["accepted_device_ids"]
+    if android not in ("12", "13", "14", "15", "16", "17") or not 1 <= len(devices) <= 7:
+        raise ValueError("invalid device list or Android target")
+    properties = {"kernel.string": f"OnePlus Kernel ({info['root_solution']}) for {info['target']}",
+                  "supported.versions": android}
+    properties.update({f"device.name{i}": device for i, device in enumerate(devices, 1)})
+    # Compare all bytes, including unused device slots and the active-boot guard.
+    lines = (TEMPLATES / "anykernel.sh").read_text().splitlines()
+    for i, line in enumerate(lines):
+        key = line.partition("=")[0]
+        if key in properties:
+            lines[i] = f"{key}={properties.pop(key)}"
+    if properties or script != ("\n".join(lines) + "\n").encode():
+        raise ValueError("AnyKernel installer differs from the planned device, Android or boot template")
+
+
+def verify_zip(package, info):
     path, = package.glob("*.zip")
     image, = package.glob("Image-*")
     expected = {"Image": image, "build-info.json": package / "build-info.json"}
-    expected["tools/check-android.sh"] = Path(__file__).parent / "templates/check-android.sh"
+    for helper in ("check-android.sh", "detect-slot.sh"):
+        expected[f"tools/{helper}"] = TEMPLATES / helper
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         updater = "META-INF/com/google/android/update-binary"
-        for name in ("anykernel.sh", updater):
+        for name in ("anykernel.sh", updater, "tools/ak3-core.sh"):
             if names.count(name) != 1 or archive.getinfo(name).file_size > 1024 * 1024:
                 raise ValueError(f"missing, duplicate or oversized {name}")
-        versions = [line for line in archive.read("anykernel.sh").splitlines()
-                    if line.startswith(b"supported.versions=")]
-        if android not in ("12", "13", "14", "15", "16", "17") or versions != [f"supported.versions={android}".encode()]:
-            raise ValueError("ZIP Android target differs from plan")
+        verify_installer(archive.read("anykernel.sh"), info)
+        for file, variable in ((updater, "slot"), ("tools/ak3-core.sh", "SLOT")):
+            detect = f'{variable}=$(sh "$AKHOME/tools/detect-slot.sh");'.encode()
+            if archive.read(file).count(detect) != 1:
+                raise ValueError(f"slot detector missing or duplicated in {file}")
         gate = (b'do_devicecheck;\nandroid_check=$(sh tools/check-android.sh "$BOOTMODE") || '
                 b'abort " " "$android_check" "Android verification failed. Aborting...";\n')
         installer = archive.read(updater)
@@ -75,7 +98,7 @@ def verify():
         for key, value in expected.items():
             if type(info.get(key)) is not type(value) or info[key] != value:
                 raise ValueError(f"{record['variant']} differs from plan for {key}")
-        verify_zip(package, lock["SUPPORTED_ANDROID_VERSIONS"])
+        verify_zip(package, info)
 
 
 try:

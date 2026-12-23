@@ -163,4 +163,12 @@ esac''')
     values["kernel_commit"] = "second"
     assert "kernel_commit `first` → `second`" in report()
     assert json.loads(current.read_text())["sample"]["kernel_commit"] == "second"
+    mock("gh", 'case "$*" in *releases/latest*) echo 0.14.0 ;; *) exit 1 ;; esac')
+    mock("git", 'exit 1')
+    updates = subprocess.check_output(["bash", str(scripts / "check-root-updates.sh")], env=env, text=True)
+    assert any(line.startswith("| KernelPatch | 0.14.0 |") and line.endswith("| current |")
+               for line in updates.splitlines())
+    for ref in json.loads((scripts / "config/pins.json").read_text())["susfs"]["v24_commits"]:
+        assert f"| SUSFS ({ref}) |" in updates
+
 print("PASS: adaptive storage, draft publication, retry limits, tag checks, APK cache and upstream diffs")

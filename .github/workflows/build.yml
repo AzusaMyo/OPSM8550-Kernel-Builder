@@ -336,6 +336,16 @@ jobs:
           trap 'echo "- Packaging took ${SECONDS}s" >> "$GITHUB_STEP_SUMMARY"' EXIT
           bash scripts/make-anykernel-zip.sh
 
+      - name: Check the ZIP against the planned device and boot installer
+        if: inputs.build_mode != 'Patch/config validation only'
+        env:
+          PLANNED_JOB: ${{ toJSON(matrix) }}
+        run: |
+          BUILD_PLAN="$(jq -c '{include:[.]}' <<< "$PLANNED_JOB")"
+          RELEASE_ARTIFACTS="$(jq -c '[{variant,name:"release-assets"}]' <<< "$PLANNED_JOB")"
+          export BUILD_PLAN RELEASE_ARTIFACTS
+          python3 scripts/verify-release.py .
+
       - name: Publish build diagnostics
         if: always() && steps.resolve.outcome == 'success'
         run: bash scripts/publish-diagnostics.sh

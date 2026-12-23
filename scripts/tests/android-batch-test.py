@@ -19,15 +19,27 @@ def read_env(path):
     return dict(line.split("=", 1) for line in path.read_text().splitlines())
 
 
-def pack(package, target=None, gate=True):
+def pack(package, target=None, gate=True, change_line=None, detector=True):
     with zipfile.ZipFile(next(package.glob("*.zip")), "w") as archive:
         android = target or package.name.split("-A")[-1]
-        archive.writestr("anykernel.sh", f"supported.versions={android}\n")
+        root = package.name.split("-", 4)[4].rsplit("-A", 1)[0]
+        script = (scripts / "templates/anykernel.sh").read_text()
+        script = script.replace("kernel.string=OnePlus Kernel", f"kernel.string=OnePlus Kernel ({root}) for OnePlus 12")
+        for i, device in enumerate(("waffle", "OP5929L1", "OP595DL1"), 1):
+            script = script.replace(f"device.name{i}=", f"device.name{i}={device}")
+        script = script.replace("supported.versions=", f"supported.versions={android}")
+        if change_line:
+            assert change_line[0] in script
+            script = script.replace(*change_line)
+        archive.writestr("anykernel.sh", script)
+        archive.write(scripts / "templates/detect-slot.sh", "tools/detect-slot.sh")
+        detect = '=$(sh "$AKHOME/tools/detect-slot.sh");\n'
+        archive.writestr("tools/ak3-core.sh", "SLOT" + detect if detector else "")
         archive.write(scripts / "templates/check-android.sh", "tools/check-android.sh")
         check = ('android_check=$(sh tools/check-android.sh "$BOOTMODE") || '
                  'abort " " "$android_check" "Android verification failed. Aborting...";\n')
         archive.writestr("META-INF/com/google/android/update-binary",
-                         "do_devicecheck;\n" + (check if gate else "") + "ash anykernel.sh;\n")
+                         "slot" + detect + "do_devicecheck;\n" + (check if gate else "") + "ash anykernel.sh;\n")
         archive.write(package / "build-info.json", "build-info.json")
         archive.write(next(package.glob("Image-*")), "Image")
 
@@ -300,6 +312,13 @@ fi
     pack(newer, target="16")
     reject()
     pack(newer, gate=False)
+    reject()
+    for mutation in (("do.devicecheck=1", "do.devicecheck=0"), ("name1=waffle", "name1=salami"),
+                     ("device.name4=", "device.name4=extra"), ("BLOCK=boot;", "BLOCK=init_boot;"),
+                     ("SLOT_SELECT=active;", "SLOT_SELECT=inactive;"), ("IS_SLOT_DEVICE=1", "IS_SLOT_DEVICE=0")):
+        pack(newer, change_line=mutation)
+        reject()
+    pack(newer, detector=False)
     reject()
     manifest = newer / "build-info.json"
     saved = manifest.read_bytes()

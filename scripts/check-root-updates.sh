@@ -13,7 +13,7 @@ check_github_release() {
   local label="$1" repo="$2" pinned="$3" head status
   head="$(timeout 20 gh api "repos/$repo/releases/latest" --jq .tag_name)" || return 1
   [[ "$head" =~ ^v?[0-9]+(\.[0-9]+)+$ ]] || return 1
-  if [[ "$head" == "$pinned" ]]; then status=current; else status="review release"; fi
+  if [[ "${head#v}" == "${pinned#v}" ]]; then status=current; else status="review release"; fi
   echo "| $label | $pinned | [$head](https://github.com/$repo/releases/tag/$head) | $status |"
 }
 
@@ -71,8 +71,8 @@ zeromount_repo="${zeromount_repo%.git}"
 
 check_github_release "Magisk" "topjohnwu/Magisk" "v${MAGISK_PIN_VERSION}" \
   || echo "| Magisk | v${MAGISK_PIN_VERSION} | unavailable | lookup failed |"
-check_github_release "KernelPatch" "$kpm_repo" "v${KPM_ABI2_TOOLS_RELEASE}" \
-  || echo "| KernelPatch | v${KPM_ABI2_TOOLS_RELEASE} | unavailable | lookup failed |"
+check_github_release "KernelPatch" "$kpm_repo" "${KPM_ABI2_TOOLS_RELEASE}" \
+  || echo "| KernelPatch | ${KPM_ABI2_TOOLS_RELEASE} | unavailable | lookup failed |"
 
 validate_workflow="${SCRIPT_DIR}/../.github/workflows/validate.yml"
 if [[ -f "$validate_workflow" ]]; then
@@ -90,20 +90,14 @@ check_github_commit "AnyKernel3" "$anykernel_repo" "master" "$ANYKERNEL_PIN_COMM
 check_github_commit "ZeroMount" "$zeromount_repo" "main" "$ZEROMOUNT_PIN_COMMIT" \
   || echo "| ZeroMount | ${ZEROMOUNT_PIN_COMMIT:0:12} | unavailable | lookup failed |"
 
-if susfs_heads="$(GIT_TERMINAL_PROMPT=0 timeout 20 git ls-remote --heads "$SUSFS_PIN_REPO" 2>/dev/null)"; then
-  for susfs_ref in gki-android14-5.15 gki-android14-6.1; do
-    pinned="${SUSFS_V24_COMMITS[$susfs_ref]}"
-    head="$(awk -v ref="refs/heads/${susfs_ref}" '$2 == ref {print $1; exit}' <<< "$susfs_heads")"
-    if [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then
-      if [[ "$head" == "$pinned" ]]; then status=current; else status="update available (review manually)"; fi
-      echo "| SUSFS ($susfs_ref) | ${pinned:0:12} | \`${head:0:12}\` | $status |"
-    else
-      echo "| SUSFS ($susfs_ref) | ${pinned:0:12} | unavailable | lookup failed |"
-    fi
-  done
-else
-  for susfs_ref in gki-android14-5.15 gki-android14-6.1; do
-    pinned="${SUSFS_V24_COMMITS[$susfs_ref]}"
+susfs_heads="$(GIT_TERMINAL_PROMPT=0 timeout 20 git ls-remote --heads "$SUSFS_PIN_REPO" 2>/dev/null)" || susfs_heads=""
+while IFS= read -r susfs_ref; do
+  pinned="${SUSFS_V24_COMMITS[$susfs_ref]}"
+  head="$(awk -v ref="refs/heads/${susfs_ref}" '$2 == ref {print $1; exit}' <<< "$susfs_heads")"
+  if [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then
+    if [[ "$head" == "$pinned" ]]; then status=current; else status="update available (review manually)"; fi
+    echo "| SUSFS ($susfs_ref) | \`${pinned:0:12}\` | \`${head:0:12}\` | $status |"
+  else
     echo "| SUSFS ($susfs_ref) | ${pinned:0:12} | unavailable | lookup failed |"
-  done
-fi
+  fi
+done < <(printf '%s\n' "${!SUSFS_V24_COMMITS[@]}" | sort)
