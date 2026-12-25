@@ -245,7 +245,7 @@ resolve_clang_version() {
   case "$choice" in
     "Recommended (auto-select based on branch)")
       case "$branch" in
-        main|master|android-mainline*) CLANG_VERSION="clang-r596125" ;;
+        main|master|android-mainline*|rr-17.0) CLANG_VERSION="clang-r596125" ;;
         lineage-24*|seventeen*|android17*|17.*) CLANG_VERSION="clang-r584948" ;;
         lineage-19.1*|oneplus/*_s_12.1*|oneplus/*_s_12.0*) CLANG_VERSION="clang-r416183b1" ;;
         lineage-20*|thirteen*|android13*|13.*|oneplus/*_t_13*|oneplus_*_t_13*) CLANG_VERSION="clang-r450784d" ;;
@@ -358,6 +358,8 @@ infer_android_versions() {
       sixteen) SUPPORTED_ANDROID_VERSIONS=16 ;;
       seventeen) SUPPORTED_ANDROID_VERSIONS=17 ;;
     esac
+  elif [[ "$branch" == rr-17.0 ]]; then
+    SUPPORTED_ANDROID_VERSIONS=17
   elif [[ "$branch" == lunaris-16.2 ]]; then
     SUPPORTED_ANDROID_VERSIONS=16
   elif [[ "$branch" =~ ^oneplus[/_]sm[0-9]+_(s_12|t_13|u_14|v_15|b_16)([.][0-9]+){0,2}_oneplus_?[[:alnum:]_]+$ ]]; then

@@ -28,7 +28,7 @@ changes, update the matching text in [root.md](root.md) or
 
 - Bash syntax checks
 - ShellCheck at warning severity
-- offline tests for all fourteen profile mappings, root mappings (including the
+- offline tests for all profile mappings, root mappings (including the
   three ZeroMount variants), Clang selection, KPM configuration, SUSFS
   selection/version floor, NoMount/ZeroMount selection and wiring, Android
   version inference, and workflow option synchronization
@@ -38,8 +38,8 @@ changes, update the matching text in [root.md](root.md) or
 
 **Check upstream health** runs every Monday and can also be started manually.
 
-- It resolves exact commits for all fourteen profiles and runs its integration
-  smoke tests grouped across all fourteen profiles.
+- It resolves exact commits for every profile and groups integration smoke
+  tests by profile.
 - A separate advisory table compares FinaSU, SukiSU, KernelSU-Next, BakaSU,
   Magisk, KernelPatch, AnyKernel3, ZeroMount, actionlint, and SUSFS pins
   against upstream. Diverged branches require manual review. Lookup failures
@@ -61,7 +61,8 @@ objects. Coverage:
   both CE4 source families), SM8450, SM8550 (including crDroid), and SM8650
   sources.
 - Additional baseline validation runs for the LunarisOS OnePlus 11,
-  Lunaris-AOSP OnePlus 12R, and crDroid OnePlus 12 sources.
+  Lunaris-AOSP OnePlus 12R, crDroid OnePlus 12 and Resurrected Remix OnePlus 12
+  sources.
 - The SukiSU Ultra ZeroMount preset is validated across the representative
   5.10, 5.15, and 6.1 source families; the KernelSU-Next and BakaSU ZeroMount
   presets additionally run against the representative SM8550 LineageOS source.

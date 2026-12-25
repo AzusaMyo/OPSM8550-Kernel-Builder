@@ -25,6 +25,7 @@ on:
           - SM8650 | OnePlus 12 | OnePlus official
           - SM8650 | OnePlus 12 | LineageOS (recommended)
           - SM8650 | OnePlus 12 | crDroid
+          - SM8650 | OnePlus 12 | Resurrected Remix
       kernel_branch:
         description: Recommended auto-detect, crDroid A16+A17 batch, or any supported ROM branch (must exist in the selected source)
         required: true
@@ -33,6 +34,7 @@ on:
         options:
           - Auto (recommended)
           - Android 16 + 17 (crDroid batch)
+          - rr-17.0
           - "17.0"
           - "16.0"
           - "15.0"

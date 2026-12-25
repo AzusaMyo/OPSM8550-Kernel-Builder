@@ -10,7 +10,7 @@
 Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 Gen 3（SM8650）を搭載した一部の OnePlus 端末向けに、GitHub Actions で GKI カーネルをビルドするパイプラインです。KernelSU-Next、BakaSU、SukiSU、FinaSU などの root 実装と、SUSFS / NoMount / ZeroMount アドオンを任意で組み込めます。カーネルとモジュールのソースはビルド時に上流リポジトリから取得され、正確なコミットに固定されます。各ビルドでは、端末チェック付きの AnyKernel3 ZIP、カーネル `Image`、ビルド情報、チェックサムが生成されます。
 
 > [!NOTE]
-> リポジトリ名の SM8550 は歴史的な経緯によるものです。現在は 4 つの SoC、14 の端末／ソース構成に対応しています。
+> リポジトリ名の SM8550 は歴史的な経緯によるものです。現在は 4 つの SoC、15 の端末／ソース構成に対応しています。
 
 > [!WARNING]
 > カスタムカーネルを書き込むと、端末が起動しなくなる可能性があります。ビルドが成功しても、お使いのファームウェア、地域版、ROM モジュールとの互換性は**保証されません**。復元可能な純正 `boot` イメージを必ず保管し、先に[書き込み前の確認](#書き込み前の確認)をお読みください。本プロジェクトの利用は自己責任でお願いします。
@@ -77,6 +77,9 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 | OnePlus 12 | OxygenOS | `SM8650 \| OnePlus 12 \| OnePlus official` |
 | | LineageOS | `SM8650 \| OnePlus 12 \| LineageOS (recommended)` |
 | | crDroid | `SM8650 \| OnePlus 12 \| crDroid` |
+| | Resurrected Remix | `SM8650 \| OnePlus 12 \| Resurrected Remix` |
+
+OnePlus 12 で Resurrected Remix（Android 17）を使う場合は、**Auto (recommended)** または `rr-17.0` を選びます。OnePlus 11 の RR は別のカーネルを使用しており、対応するビルド構成はまだありません。
 
 各 ZIP が受け付ける端末 ID、ソースごとの注意点、ブランチのルールは [docs/devices.md](docs/devices.md) を参照してください。
 

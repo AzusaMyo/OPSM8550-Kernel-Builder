@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 profiles=()
 mapfile -t profiles < <(list_build_profiles)
-assert_eq "14" "${#profiles[@]}" "profile count"
+assert_eq "15" "${#profiles[@]}" "profile count"
 
 WORKFLOW_FILE="${SCRIPT_DIR}/../../.github/workflows/build.yml"
 ADVANCED_WORKFLOW="${SCRIPT_DIR}/../../.github/workflows/build-advanced.yml"
@@ -186,10 +186,10 @@ awk '
 ' "$UPSTREAM_HEALTH_WORKFLOW" \
   || fail "upstream health must exercise KPM on the crDroid OnePlus 12 source"
 
-expected_socs=(sm7550 sm7550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
-expected_upstream_socs=(sm8550 sm8550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650)
-expected_codenames=(benz benz negroni ovaltine salami salami "salami aston astonc" "salami aston astonc" aston "aston astonc" aston waffle waffle waffle)
-expected_devices=("benz OP5D3FL1 CPH2613" "benz OP5D3FL1 CPH2613" "negroni OP516EL1 OP516FL1" "ovaltine OP5551L1 OP5552L1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1")
+expected_socs=(sm7550 sm7550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650 sm8650)
+expected_upstream_socs=(sm8550 sm8550 sm8450 sm8450 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8550 sm8650 sm8650 sm8650 sm8650)
+expected_codenames=(benz benz negroni ovaltine salami salami "salami aston astonc" "salami aston astonc" aston "aston astonc" aston waffle waffle waffle waffle)
+expected_devices=("benz OP5D3FL1 CPH2613" "benz OP5D3FL1 CPH2613" "negroni OP516EL1 OP516FL1" "ovaltine OP5551L1 OP5552L1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "aston OP5D35L1 astonc OP5CF9L1" "aston OP5D35L1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1" "waffle OP5929L1 OP595DL1")
 
 for i in "${!profiles[@]}"; do
   resolve_build_profile "${profiles[$i]}"
@@ -427,7 +427,7 @@ while IFS= read -r branch; do
   infer_android_versions "$branch"
   [[ -n "$SUPPORTED_ANDROID_VERSIONS" ]] || fail "missing Android version for $branch"
 done < <(dispatch_choices "$ADVANCED_WORKFLOW" kernel_branch)
-for branch in lineage-240 lineage-23wrong 17.invalid android170 android14-6.1 sixteen-old seventeen2 oneplus/sm8550_b_160_oneplus11 main; do
+for branch in rr-17.0-test rr-17x0 lineage-240 lineage-23wrong 17.invalid android170 android14-6.1 sixteen-old seventeen2 oneplus/sm8550_b_160_oneplus11 main; do
   infer_android_versions "$branch"
   assert_eq "" "$SUPPORTED_ANDROID_VERSIONS" "ambiguous Android branch $branch"
 done
@@ -566,6 +566,31 @@ if INPUT_BUILD_PROFILE='SM8550 | OnePlus 11 | OnePlus official' \
 fi
 grep -Fq 'Select the OnePlus 12R official profile' "$RESOLVER_FIXTURE_DIR/log" \
   || fail 'OnePlus 12R branch rejection did not identify the correct profile'
+
+# The RR repositories default to Lineage branches, so Auto must use the manifest.
+grep -Fxq 'rr-17.0' < <(dispatch_choices "$WORKFLOW_FILE" kernel_branch) \
+  || fail 'main workflow must offer the Resurrected Remix branch'
+(
+  export PATH="$RESOLVER_FIXTURE_DIR/bin:$PATH" RESOLVER_REAL_GIT
+  export INPUT_BUILD_PROFILE='SM8650 | OnePlus 12 | Resurrected Remix'
+  export INPUT_CLANG_CHOICE='Recommended (auto-select based on branch)'
+  export INPUT_ROOT_SOLUTION='No root changes' INPUT_BUILD_MODE='Full build (artifact only)'
+  export GITHUB_ENV="$RESOLVER_FIXTURE_DIR/rr.env" GITHUB_OUTPUT=/dev/null GITHUB_STEP_SUMMARY=/dev/null
+  INPUT_KERNEL_BRANCH='Auto (recommended)' bash "$RESOLVER_SCRIPT"
+  for field in PROFILE_ID=sm8650-oneplus12-resurrected-remix SOURCE_SLUG=resurrected-remix \
+      KERNEL_REPO=https://github.com/jeanrivera/android_kernel_oneplus_sm8650.git \
+      MODULES_REPO=https://github.com/jeanrivera/android_kernel_oneplus_sm8650-modules.git \
+      KERNEL_BRANCH=rr-17.0 MODULES_BRANCH=rr-17.0 SUPPORTED_ANDROID_VERSIONS=17 \
+      CLANG_VERSION=clang-r596125 ROM_GKI_MODULE_COMPAT=0 \
+      'KERNEL_MAKE_FLAGS=CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y'; do
+    grep -Fxq "$field" "$GITHUB_ENV" || fail "Resurrected Remix resolver missing $field"
+  done
+  if INPUT_KERNEL_BRANCH=17.0 bash "$RESOLVER_SCRIPT" > "$RESOLVER_FIXTURE_DIR/log" 2>&1; then
+    fail 'Resurrected Remix accepted a crDroid branch'
+  fi
+  grep -Fq "requires 'rr-17.0' for both source trees" "$RESOLVER_FIXTURE_DIR/log" \
+    || fail 'Resurrected Remix branch rejection did not identify the required branch'
+)
 
 # Verify FinaSU uses its own resolved commit and leaves patch dependencies empty.
 : > "$RESOLVER_FIXTURE_DIR/env"

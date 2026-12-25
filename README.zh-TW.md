@@ -10,7 +10,7 @@
 本專案使用 GitHub Actions，為搭載驍龍 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）與 8 Gen 3（SM8650）的部分 OnePlus 機型建置 GKI 核心，可選整合 KernelSU-Next、BakaSU、SukiSU、FinaSU 等 Root 方案，以及 SUSFS / NoMount / ZeroMount 附加元件。核心與模組原始碼在建置時從上游取得並固定至特定提交；每次建置會產生附帶裝置驗證的 AnyKernel3 刷機包、核心 `Image`、建置資訊與校驗檔。
 
 > [!NOTE]
-> 儲存庫名稱中的 SM8550 為歷史原因，目前已支援 4 個平台、14 種機型與原始碼組合。
+> 儲存庫名稱中的 SM8550 為歷史原因，目前已支援 4 個平台、15 種機型與原始碼組合。
 
 > [!WARNING]
 > 刷入自訂核心可能導致手機無法開機。建置成功**不代表**核心與你的韌體、地區版本或 ROM 模組相容。刷機前請保留可還原的原廠 `boot` 映像檔，並先閱讀[刷機前檢查](#刷機前檢查)。使用本專案的風險由你自行承擔。
@@ -77,6 +77,9 @@
 | OnePlus 12 | OxygenOS | `SM8650 \| OnePlus 12 \| OnePlus official` |
 | | LineageOS | `SM8650 \| OnePlus 12 \| LineageOS (recommended)` |
 | | crDroid | `SM8650 \| OnePlus 12 \| crDroid` |
+| | Resurrected Remix | `SM8650 \| OnePlus 12 \| Resurrected Remix` |
+
+OnePlus 12 使用 Resurrected Remix（Android 17）時，請選擇 **Auto (recommended)** 或 `rr-17.0`。OnePlus 11 的 RR 使用不同核心，目前沒有對應組態。
 
 各刷機包接受的裝置 ID、各原始碼說明與分支規則詳見 [docs/devices.md](docs/devices.md)。
 

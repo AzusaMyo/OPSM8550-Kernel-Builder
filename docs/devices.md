@@ -35,6 +35,7 @@ and source independently.
 | `SM8650 \| OnePlus 12 \| OnePlus official` | `waffle`, `OP5929L1`, `OP595DL1` |
 | `SM8650 \| OnePlus 12 \| LineageOS (recommended)` | `waffle`, `OP5929L1`, `OP595DL1` |
 | `SM8650 \| OnePlus 12 \| crDroid` | `waffle`, `OP5929L1`, `OP595DL1` |
+| `SM8650 \| OnePlus 12 \| Resurrected Remix` | `waffle`, `OP5929L1`, `OP595DL1` |
 
 Every package accepts both its custom-ROM codename and the device-specific
 stock board IDs published by the corresponding device tree. Generic SoC board
@@ -87,7 +88,7 @@ The OnePlus 11 / 12R crDroid profile passes the common OPlus DTB flag and both
 the Salami and Aston device flags on every make invocation, matching the
 upstream device configurations for the shared kernel image.
 
-### OnePlus 12 LineageOS and crDroid
+### OnePlus 12 LineageOS, crDroid and Resurrected Remix
 
 These profiles reproduce both device-tree make assignments,
 `CONFIG_OPLUS_DEVICE_DTBS=y` from the shared SM8650 BoardConfig and
@@ -99,6 +100,30 @@ line matches how the ROM builds its kernel and external modules.
 All OnePlus 12 ZIPs use verified ARM64 tools. MagiskBoot and non-KPM BusyBox
 come from the official Magisk 31.1 APK. Packaging verifies the APK and
 extracted binaries by SHA-256 and checks their ELF architecture.
+
+### Resurrected Remix (OnePlus 12)
+
+For [Resurrected Remix on OnePlus 12](https://resurrectedremix.com/download/waffle/)
+(`waffle`), choose `SM8650 | OnePlus 12 | Resurrected Remix` and **Auto (recommended)**
+or `rr-17.0`. Both select the `rr-17.0` kernel and modules from the
+[maintainer's manifest](https://github.com/jeanrivera/local_manifests_waffle/blob/main/waffle.xml).
+The ZIP requires Android 17. Start with **No root changes** and **Stock**.
+
+The 2026-12-21 official build's `boot.img` reports `6.1.174-g5476de4568e2`
+and Clang `r596125`, which is the recommended compiler for this branch.
+Its `vendor_boot.img` modules report the same kernel release. To reproduce
+the source pair checked here, select `rr-17.0` in Advanced and enter these
+[commits](#reproducing-a-source-pair) in `source_commits` (kernel first).
+
+```text
+5476de4568e2b1375741167c09d4e019bd27ce10 d37780855f33d77ca37ef5a50bca363e52706a61
+```
+
+Auto follows both branch tips. Check the installed build before flashing.
+Matching version strings alone cannot verify module CRCs or signatures.
+The OnePlus 11 RR build dated 2026-11-21 uses AmberKernel
+(`5.15.223-AmberKernelV1--g92f4b2fc653b`). Its matching source pair is
+unconfirmed, so this profile only accepts OnePlus 12 IDs.
 
 ### LunarisOS (OnePlus 11)
 
@@ -126,7 +151,7 @@ currently `17.0`, for both the kernel and matching modules.
 > [crDroid 13 is based on Android 17](https://crdroid.net/blog/2026-09-28-crDroid-13-BETA-source-is-now-pushed/),
 > so the ROM major version `13` must not be confused with the Android branch `13.0`.
 
-Android 17 branches select the pinned AOSP `clang-r584948` toolchain to match
+The crDroid Android 17 branches select the pinned AOSP `clang-r584948` toolchain to match
 [crDroid's compiler default](https://github.com/crdroidandroid/android_build_soong/blob/17.0/cc/config/global.go).
 Flashable ZIPs enforce `supported.versions=17`. SUSFS and ZeroMount still use
 the devices' GKI kernel families: Android 14 / 5.15 for Nord CE4 and OnePlus

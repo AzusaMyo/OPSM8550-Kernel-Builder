@@ -17,7 +17,7 @@ provenance manifest and checksums.
 
 > [!NOTE]
 > The repository name says SM8550 for historical reasons. The builder now
-> covers four SoCs and 14 device/source profiles.
+> covers four SoCs and 15 device/source profiles.
 
 > [!WARNING]
 > Flashing a custom kernel can leave your phone unable to boot. A successful
@@ -87,6 +87,9 @@ ROM you have installed.
 | OnePlus 12 | OxygenOS | `SM8650 \| OnePlus 12 \| OnePlus official` |
 | | LineageOS | `SM8650 \| OnePlus 12 \| LineageOS (recommended)` |
 | | crDroid | `SM8650 \| OnePlus 12 \| crDroid` |
+| | Resurrected Remix | `SM8650 \| OnePlus 12 \| Resurrected Remix` |
+
+For Resurrected Remix on OnePlus 12 (Android 17), select **Auto (recommended)** or `rr-17.0`. The OnePlus 11 RR build uses a different kernel and has no matching profile here.
 
 The accepted device IDs of each ZIP, per-source notes and branch rules are in
 [docs/devices.md](docs/devices.md).

@@ -152,6 +152,18 @@
       "kernel_source": "crdroidandroid",
       "source_layout": "community-flat",
       "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y"
+    },
+    {
+      "name": "SM8650 | OnePlus 12 | Resurrected Remix",
+      "profile_id": "sm8650-oneplus12-resurrected-remix",
+      "required_kernel_branch": "rr-17.0",
+      "soc": "sm8650",
+      "target_name": "OnePlus 12",
+      "device_codenames": "waffle",
+      "device_names": "waffle OP5929L1 OP595DL1",
+      "kernel_source": "jeanrivera",
+      "source_layout": "community-flat",
+      "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_WAFFLE_DTB=y"
     }
   ],
   "socs": {
@@ -200,6 +212,10 @@
     "LunarisOS": {
       "name": "LunarisOS (OnePlus 11)",
       "slug": "lunarisos"
+    },
+    "jeanrivera": {
+      "name": "Resurrected Remix (OnePlus 12)",
+      "slug": "resurrected-remix"
     },
     "gaurav-paul9": {
       "name": "Lunaris-AOSP (OnePlus 12R)",
