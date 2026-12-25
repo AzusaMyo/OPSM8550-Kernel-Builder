@@ -20,15 +20,16 @@ choices = {"performance_profile": list(MENU["profiles"])}
 for section in ("kernel", "runtime"):
     for key, values in MENU[section].items():
         choices[key] = ["Preset", "Stock", *values]
+call, dispatch = main.split("  workflow_dispatch:\n", 1)
+dispatch = dispatch.split("\npermissions:", 1)[0]
+advanced_menu = advanced.split("  workflow_dispatch:\n", 1)[1].split("\npermissions:", 1)[0]
 for key, values in choices.items():
-    for workflow in (main, advanced):
-        dispatch = workflow.split("  workflow_dispatch:\n", 1)[1]
-        block = re.search(
-            rf"^      {key}:\n((?:        .+\n)+)", dispatch, re.M)[1]
-        assert f"default: {values[0]}\n" in block
-        assert [item.strip('"') for item in re.findall(r"^          - (.+)$", block, re.M)] == values
-    assert f"      {key}:\n        type: string\n        default: {values[0]}\n" in main
-    assert "INPUT_" + key.upper() + ": ${{ inputs." + key + " }}" in main
+    assert f"      {key}:\n" not in dispatch
+    block = re.search(rf"^      {key}:\n((?:        .+\n)+)", advanced_menu, re.M)[1]
+    assert f"default: {values[0]}\n" in block
+    assert [item.strip('"') for item in re.findall(r"^          - (.+)$", block, re.M)] == values
+    assert f"      {key}:\n        type: string\n        default: {values[0]}\n" in call
+    assert "INPUT_" + key.upper() + ": ${{ inputs." + key + " || '" + values[0] + "' }}" in main
     assert "      " + key + ": ${{ inputs." + key + " }}" in advanced
     for value in values:
         resolve({"INPUT_" + key.upper(): value})

@@ -46,7 +46,6 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 | **Root solution** | 既定の `No root changes` はソースをそのまま使います（一部のコミュニティソースには root が組み込み済みです）。root 実装を 1 つ選ぶか、3 種一括ビルドを選ぶこともできます。 |
 | **Root add-ons** | 既定は `None`。対応する root 実装には SUSFS / NoMount / ZeroMount を追加できます。無効な組み合わせは計画段階でエラーになります。 |
 | **Build mode** | 初回や上流の更新後は、まず `Patch/config validation only` を実行してください。ZIP が必要なときは `Full build (artifact only)` を選びます。 |
-| **Performance profile** | `Stock` は上流の設定を維持します。日常、ゲーム、省電力、バランス、性能重視の各設定も選べます。[個別設定と任意の root スクリプト](docs/tuning.md) |
 
 4. 実行が終わったら、実行ページから `kernel-package-*` アーティファクト（保存期間 14 日）をダウンロードし、[書き込み前の確認](#書き込み前の確認)に進みます。
 
@@ -136,6 +135,7 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 | `op12_a16_source_commits` | OnePlus 12 crDroid `16.0` 専用の旧形式の固定入力。2 つのコミット入力欄のうち、片方のみ入力してください。 |
 | `share_sources` | 複数 root の一括ビルドで、ブランチごとにソースを 1 回だけ取得します。準備ジョブが 1 つ増えるため、常用する前に所要時間を比較してください。 |
 | ROM GKI module compatibility | OnePlus 12 crDroid 専用。`rfkill.ko` が原因で Wi-Fi が読み込まれない問題への実験的な回避策です。モジュール保護が弱まり、ABI やファームウェアの差異は解消されません。 |
+| **Performance profile** | `Stock` は上流の設定を維持します。日常、ゲーム、省電力、バランス、性能重視の各設定も選べます。[個別設定と任意の root スクリプト](docs/tuning.md) |
 
 ブランチのルール、ソースの固定、GKI 互換モードについては [docs/devices.md](docs/devices.md) を参照してください。
 

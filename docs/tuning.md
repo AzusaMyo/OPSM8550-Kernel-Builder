@@ -2,9 +2,9 @@
 
 [← Back to README](../README.md)
 
-Both **Build OnePlus Kernel** and **Advanced / Debug** expose the same tuning
-menu. These are experimental starting points. Measure them on your device
-before choosing a daily build.
+**Build OnePlus Kernel** uses Stock settings. To select an experimental preset
+or override individual settings, open **Build OnePlus Kernel (Advanced / Debug)**.
+Measure the results on your device before choosing a daily build.
 
 ## Pick a starting point
 

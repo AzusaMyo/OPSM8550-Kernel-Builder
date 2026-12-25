@@ -46,7 +46,6 @@
 | **Root solution** | 預設 `No root changes` 保留原始碼既有狀態（部分社群原始碼可能已內建 Root）。也可以選擇一個 Root 方案，或三合一批次建置。 |
 | **Root add-ons** | 預設 `None`，相容的 Root 方案可加上 SUSFS / NoMount / ZeroMount。不支援的組合會在規劃階段報錯。 |
 | **Build mode** | 初次嘗試或上游更新後，先選 `Patch/config validation only`。需要刷機包時再選 `Full build (artifact only)`。 |
-| **Performance profile** | 預設 `Stock` 沿用上游設定，也可選日常、遊戲、省電、均衡或效能。[單項調整與選用的 Root 指令碼](docs/tuning.md) |
 
 4. 執行完成後，於執行頁面下載 `kernel-package-*` 產物（保留 14 天），再依[刷機前檢查](#刷機前檢查)操作。
 
@@ -136,6 +135,7 @@
 | `op12_a16_source_commits` | 僅用於 OnePlus 12 crDroid `16.0` 的舊版固定方式。兩個提交輸入欄只能填寫其中一個。 |
 | `share_sources` | 批次建置時每個分支只下載一次原始碼。會增加一個前置任務，建議先比較耗時再常態啟用。 |
 | ROM GKI module compatibility | 僅限 OnePlus 12 crDroid。用於解決 `rfkill.ko` 導致 Wi-Fi 無法載入的實驗性選項，會降低模組保護，且無法消除 ABI 或韌體差異。 |
+| **Performance profile** | 預設 `Stock` 沿用上游設定，也可選日常、遊戲、省電、均衡或效能。[單項調整與選用的 Root 指令碼](docs/tuning.md) |
 
 分支規則、原始碼固定與 GKI 相容模式詳見 [docs/devices.md](docs/devices.md)。
 

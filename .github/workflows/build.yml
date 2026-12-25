@@ -1,6 +1,6 @@
 name: Build OnePlus Kernel
 run-name: >-
-  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.performance_profile }} | ${{ inputs.build_mode }}
+  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.build_mode }}
 
 on:
   workflow_call:
@@ -142,113 +142,6 @@ on:
           - Patch/config validation only
           - Full build (artifact only)
           - Full build and publish release
-      performance_profile:
-        description: Experimental tuning preset. Individual settings below override it. Runtime changes require manual root.
-        type: choice
-        default: Stock
-        options:
-          - Stock
-          - A - Daily
-          - B - Gaming
-          - C - Battery
-          - D - Balanced
-          - Performance
-      mglru:
-        description: Multi-gen LRU at boot
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - Enable
-          - Disable
-      rcu_lazy:
-        description: Lazy RCU callbacks at boot
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - Enable
-          - Disable
-      debug_checks:
-        description: Reduce DEBUG_PREEMPT and DEBUG_ATOMIC_SLEEP only (experimental)
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - Reduce
-      lto:
-        description: Clang link-time optimization (experimental)
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - Full
-          - Thin
-      optimization:
-        description: Kernel compiler optimization (O3 is experimental)
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - O2
-          - O3
-      tcp_bbr:
-        description: Build in BBR and FQ and set BBR as the default TCP algorithm
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - Enable
-      cpu_uclamp:
-        description: Manual runtime • top-app CPU minimum utilization (%)
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - "3"
-          - "5"
-          - "10"
-          - "15"
-      swappiness:
-        description: Manual runtime • vm.swappiness with active ZRAM
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - "60"
-          - "80"
-          - "100"
-          - "120"
-          - "140"
-          - "160"
-      zram:
-        description: Manual runtime • ZRAM compressor before initialization only
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - lz4
-          - zstd
-          - lzo-rle
-      io_scheduler:
-        description: Manual runtime • userdata disk I/O scheduler
-        type: choice
-        default: Preset
-        options:
-          - Preset
-          - Stock
-          - mq-deadline
-          - bfq
-          - none
 
 permissions:
   contents: read
@@ -273,17 +166,17 @@ jobs:
       - name: Plan matrix and release packages
         id: plan
         env:
-          INPUT_PERFORMANCE_PROFILE: ${{ inputs.performance_profile }}
-          INPUT_MGLRU: ${{ inputs.mglru }}
-          INPUT_RCU_LAZY: ${{ inputs.rcu_lazy }}
-          INPUT_DEBUG_CHECKS: ${{ inputs.debug_checks }}
-          INPUT_LTO: ${{ inputs.lto }}
-          INPUT_OPTIMIZATION: ${{ inputs.optimization }}
-          INPUT_TCP_BBR: ${{ inputs.tcp_bbr }}
-          INPUT_CPU_UCLAMP: ${{ inputs.cpu_uclamp }}
-          INPUT_SWAPPINESS: ${{ inputs.swappiness }}
-          INPUT_ZRAM: ${{ inputs.zram }}
-          INPUT_IO_SCHEDULER: ${{ inputs.io_scheduler }}
+          INPUT_PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'Stock' }}
+          INPUT_MGLRU: ${{ inputs.mglru || 'Preset' }}
+          INPUT_RCU_LAZY: ${{ inputs.rcu_lazy || 'Preset' }}
+          INPUT_DEBUG_CHECKS: ${{ inputs.debug_checks || 'Preset' }}
+          INPUT_LTO: ${{ inputs.lto || 'Preset' }}
+          INPUT_OPTIMIZATION: ${{ inputs.optimization || 'Preset' }}
+          INPUT_TCP_BBR: ${{ inputs.tcp_bbr || 'Preset' }}
+          INPUT_CPU_UCLAMP: ${{ inputs.cpu_uclamp || 'Preset' }}
+          INPUT_SWAPPINESS: ${{ inputs.swappiness || 'Preset' }}
+          INPUT_ZRAM: ${{ inputs.zram || 'Preset' }}
+          INPUT_IO_SCHEDULER: ${{ inputs.io_scheduler || 'Preset' }}
           INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
           INPUT_KERNEL_BRANCH: ${{ inputs.kernel_branch }}
           INPUT_CLANG_CHOICE: ${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}
