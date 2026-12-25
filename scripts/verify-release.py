@@ -6,6 +6,9 @@ from pathlib import Path
 import sys
 import zipfile
 
+sys.dont_write_bytecode = True
+from kernel_tuning import runtime_script
+
 
 TEMPLATES = Path(__file__).parent / "templates"
 
@@ -36,6 +39,12 @@ def verify_zip(package, info):
         expected[f"tools/{helper}"] = TEMPLATES / helper
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
+        runtime = runtime_script(info["performance"])
+        if names.count("performance.sh") != int(bool(runtime)):
+            raise ValueError("unexpected or missing performance.sh")
+        if runtime and (archive.getinfo("performance.sh").file_size != len(runtime)
+                        or archive.read("performance.sh") != runtime):
+            raise ValueError("runtime settings differ from the build plan")
         updater = "META-INF/com/google/android/update-binary"
         for name in ("anykernel.sh", updater, "tools/ak3-core.sh"):
             if names.count(name) != 1 or archive.getinfo(name).file_size > 1024 * 1024:
@@ -83,7 +92,7 @@ def verify():
         info = json.loads((package / "build-info.json").read_text())
         if not isinstance(info, dict):
             raise ValueError(f"{record['variant']} manifest must be a JSON object")
-        expected = dict(profile_id=lock["PROFILE_ID"], target=lock["TARGET_NAME"], soc=lock["SOC"],
+        expected = dict(performance=job["performance"], profile_id=lock["PROFILE_ID"], target=lock["TARGET_NAME"], soc=lock["SOC"],
                         device_codenames=lock["DEVICE_CODENAMES"].split(" "),
                         accepted_device_ids=lock["DEVICE_NAMES"].split(" "),
                         supported_android_versions=lock["SUPPORTED_ANDROID_VERSIONS"],

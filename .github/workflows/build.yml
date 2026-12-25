@@ -1,6 +1,6 @@
 name: Build OnePlus Kernel
 run-name: >-
-  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.build_mode }}
+  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.performance_profile }} | ${{ inputs.build_mode }}
 
 on:
   workflow_call:
@@ -35,6 +35,39 @@ on:
       op12_a16_source_commits:
         type: string
         default: ""
+      performance_profile:
+        type: string
+        default: Stock
+      mglru:
+        type: string
+        default: Preset
+      rcu_lazy:
+        type: string
+        default: Preset
+      debug_checks:
+        type: string
+        default: Preset
+      lto:
+        type: string
+        default: Preset
+      optimization:
+        type: string
+        default: Preset
+      tcp_bbr:
+        type: string
+        default: Preset
+      cpu_uclamp:
+        type: string
+        default: Preset
+      swappiness:
+        type: string
+        default: Preset
+      zram:
+        type: string
+        default: Preset
+      io_scheduler:
+        type: string
+        default: Preset
   workflow_dispatch:
     inputs:
       build_profile:
@@ -109,6 +142,113 @@ on:
           - Patch/config validation only
           - Full build (artifact only)
           - Full build and publish release
+      performance_profile:
+        description: Experimental tuning preset. Individual settings below override it. Runtime changes require manual root.
+        type: choice
+        default: Stock
+        options:
+          - Stock
+          - A - Daily
+          - B - Gaming
+          - C - Battery
+          - D - Balanced
+          - Performance
+      mglru:
+        description: Multi-gen LRU at boot
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - Enable
+          - Disable
+      rcu_lazy:
+        description: Lazy RCU callbacks at boot
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - Enable
+          - Disable
+      debug_checks:
+        description: Reduce DEBUG_PREEMPT and DEBUG_ATOMIC_SLEEP only (experimental)
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - Reduce
+      lto:
+        description: Clang link-time optimization (experimental)
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - Full
+          - Thin
+      optimization:
+        description: Kernel compiler optimization (O3 is experimental)
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - O2
+          - O3
+      tcp_bbr:
+        description: Build in BBR and FQ and set BBR as the default TCP algorithm
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - Enable
+      cpu_uclamp:
+        description: Manual runtime • top-app CPU minimum utilization (%)
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - "3"
+          - "5"
+          - "10"
+          - "15"
+      swappiness:
+        description: Manual runtime • vm.swappiness with active ZRAM
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - "60"
+          - "80"
+          - "100"
+          - "120"
+          - "140"
+          - "160"
+      zram:
+        description: Manual runtime • ZRAM compressor before initialization only
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - lz4
+          - zstd
+          - lzo-rle
+      io_scheduler:
+        description: Manual runtime • userdata disk I/O scheduler
+        type: choice
+        default: Preset
+        options:
+          - Preset
+          - Stock
+          - mq-deadline
+          - bfq
+          - none
 
 permissions:
   contents: read
@@ -133,6 +273,17 @@ jobs:
       - name: Plan matrix and release packages
         id: plan
         env:
+          INPUT_PERFORMANCE_PROFILE: ${{ inputs.performance_profile }}
+          INPUT_MGLRU: ${{ inputs.mglru }}
+          INPUT_RCU_LAZY: ${{ inputs.rcu_lazy }}
+          INPUT_DEBUG_CHECKS: ${{ inputs.debug_checks }}
+          INPUT_LTO: ${{ inputs.lto }}
+          INPUT_OPTIMIZATION: ${{ inputs.optimization }}
+          INPUT_TCP_BBR: ${{ inputs.tcp_bbr }}
+          INPUT_CPU_UCLAMP: ${{ inputs.cpu_uclamp }}
+          INPUT_SWAPPINESS: ${{ inputs.swappiness }}
+          INPUT_ZRAM: ${{ inputs.zram }}
+          INPUT_IO_SCHEDULER: ${{ inputs.io_scheduler }}
           INPUT_BUILD_PROFILE: ${{ inputs.build_profile }}
           INPUT_KERNEL_BRANCH: ${{ inputs.kernel_branch }}
           INPUT_CLANG_CHOICE: ${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}
@@ -219,10 +370,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix).include }}
     concurrency:
-      group: kernel-ci-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}-${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}-${{ inputs.share_sources || false }}-${{ inputs.source_commits || inputs.op12_a16_source_commits || '' }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
+      group: kernel-ci-${{ matrix.performance.tag }}-${{ github.ref_name }}-${{ inputs.build_profile }}-${{ matrix.root_solution }}-${{ matrix.kernel_branch }}-${{ inputs.kernel_branch }}-${{ inputs.clang_choice || 'Recommended (auto-select based on branch)' }}-${{ inputs.rom_gki_module_compat || 'Strict GKI module checks (default)' }}-${{ inputs.share_sources || false }}-${{ inputs.source_commits || inputs.op12_a16_source_commits || '' }}-${{ inputs.build_mode }}-${{ inputs.build_mode == 'Full build and publish release' && github.run_id || '' }}
       cancel-in-progress: true
 
     env:
+      PERFORMANCE_PLAN: ${{ toJSON(matrix.performance) }}
       DEBIAN_FRONTEND: noninteractive
 
     steps:
@@ -253,7 +405,7 @@ jobs:
       - name: Set build metadata
         id: metadata
         env:
-          BUILD_INPUT_HASH: ${{ hashFiles('scripts/config/pins.json', 'scripts/config/profiles.json', 'scripts/resolve-profile.sh', 'scripts/compile-kernel.sh', 'scripts/lib/pins.sh', 'scripts/lib/profile-data.sh', 'scripts/lib/root-source.sh', 'scripts/lib/finasu-release.sh', 'scripts/lib/finasu-manager.sh', 'scripts/lib/finasu-integration.sh', 'scripts/lib/kernel-helpers.sh', 'scripts/lib/ksu-setup.sh', 'scripts/lib/ksu-uapi.sh', 'scripts/lib/susfs-apply.sh', 'scripts/lib/nomount-setup.sh', 'scripts/lib/zeromount-setup.sh', 'scripts/patches/*.patch', 'scripts/download-clang.sh') }}
+          BUILD_INPUT_HASH: ${{ hashFiles('scripts/config/pins.json', 'scripts/config/profiles.json', 'scripts/config/performance.json', 'scripts/kernel_tuning.py', 'scripts/resolve-profile.sh', 'scripts/compile-kernel.sh', 'scripts/lib/pins.sh', 'scripts/lib/profile-data.sh', 'scripts/lib/root-source.sh', 'scripts/lib/finasu-release.sh', 'scripts/lib/finasu-manager.sh', 'scripts/lib/finasu-integration.sh', 'scripts/lib/kernel-helpers.sh', 'scripts/lib/ksu-setup.sh', 'scripts/lib/ksu-uapi.sh', 'scripts/lib/susfs-apply.sh', 'scripts/lib/nomount-setup.sh', 'scripts/lib/zeromount-setup.sh', 'scripts/patches/*.patch', 'scripts/download-clang.sh') }}
         run: bash scripts/set-build-metadata.sh
 
       - name: Set Clang cache prefix

@@ -88,6 +88,10 @@ ZIP_NAME="${PROFILE_ID}_${KSU_TYPE}_${SHORT_KERNEL_COMMIT}_${BUILD_TIMESTAMP}${A
 if [[ "$ROM_GKI_MODULE_COMPAT" == 1 ]]; then
   ZIP_NAME="${ZIP_NAME}_rom-gki-compat"
 fi
+if [[ -n "${PERFORMANCE_PLAN:-}" ]]; then
+  tuning_tag="$(jq -er '.tag | strings' <<< "$PERFORMANCE_PLAN")"
+  ZIP_NAME+="${tuning_tag:+_$tuning_tag}"
+fi
 ASSET_DIR="${GITHUB_WORKSPACE:-$(pwd)}/release-assets"
 KPM_ENABLED=false
 FINASU_HOOK_BACKEND=""
@@ -196,7 +200,9 @@ mkdir -p "$ASSET_DIR"
 
 RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 if [[ "$GITHUB_RUN_ID" == local ]]; then RUN_URL=local; fi
+performance="$(python3 "$SCRIPT_DIR/kernel_tuning.py" package "$SOC/out/.config" "$ANYKERNEL_STAGE")"
 jq -n \
+  --argjson performance "$performance" \
   --arg profile_id "$PROFILE_ID" \
   --arg target "$TARGET_NAME" \
   --arg device_codenames "$DEVICE_CODENAMES" \
@@ -250,6 +256,7 @@ jq -n \
   --arg built_at "$BUILD_TIMESTAMP" \
   '{
     profile_id: $profile_id,
+    performance: $performance,
     target: $target,
     device_codenames: ($device_codenames | split(" ")),
     accepted_device_ids: ($accepted_device_ids | split(" ")),
@@ -329,6 +336,8 @@ fi
 
 cat > "$ASSET_DIR/release-notes.md" <<EOF_NOTES
 ## Build profile
+
+$(python3 "$SCRIPT_DIR/kernel_tuning.py" summary)
 
 - Target: ${TARGET_NAME} (${SOC})
 - Device codenames: ${DEVICE_CODENAMES}

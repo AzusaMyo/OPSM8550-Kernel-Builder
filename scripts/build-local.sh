@@ -13,6 +13,7 @@ while [[ $# -gt 0 ]]; do
     --help|-h)
       echo "Usage: bash scripts/build-local.sh [--list | --plan | --validate] [--install-deps]"
       echo "Choose a single build with INPUT_BUILD_PROFILE, INPUT_KERNEL_BRANCH, INPUT_ROOT_SOLUTION and INPUT_ROOT_ADDONS."
+      echo "Use INPUT_PERFORMANCE_PROFILE and per-setting INPUT_* overrides from docs/tuning.md."
       exit ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -59,6 +60,8 @@ if [[ "$mode" == plan ]]; then cat plan.json; exit 0; fi
 job_value() { jq -er ".include[0].$1" plan.json; }
 export RESOLVED_SOURCE_FILE="$workspace/sources.env" INPUT_BRANCH_MODE=manual
 jq -er '.include[0].lock | to_entries[] | "\(.key)=\(.value)"' plan.json > "$RESOLVED_SOURCE_FILE"
+PERFORMANCE_PLAN="$(jq -ce '.include[0].performance' plan.json)"
+export PERFORMANCE_PLAN
 INPUT_KERNEL_BRANCH="$(job_value lock.KERNEL_BRANCH)"
 INPUT_ROOT_SOLUTION="$(job_value root_solution)"
 PLANNED_ROOT_COMMIT="$(job_value ksu_commit)"

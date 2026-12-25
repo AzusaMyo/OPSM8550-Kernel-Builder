@@ -14,6 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/root-source.sh
 . "$SCRIPT_DIR/lib/root-source.sh"
 
+performance="$(python3 "$SCRIPT_DIR/kernel_tuning.py" plan)"
 declare -A revisions=()
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -68,10 +69,10 @@ while IFS= read -r branch; do
       revisions[$KSU_TYPE]="$KSU_COMMIT"
     fi
     jq -cn --arg nomount "$NOMOUNT_COMMIT" --arg commit "${revisions[$KSU_TYPE]}" --arg branch "$branch" --arg root "$root" --argjson lock "$lock" \
-      --arg susfs "$SUSFS_COMMIT" --arg zero "$ZEROMOUNT_COMMIT" \
+      --argjson performance "$performance" --arg susfs "$SUSFS_COMMIT" --arg zero "$ZEROMOUNT_COMMIT" \
       --arg ak "$ANYKERNEL_PIN_COMMIT" --arg kpm "$ENABLE_KPM" \
       --arg variant "$KSU_TYPE${android:+-$android}" --arg type "$KSU_TYPE" \
-      '{kernel_branch:$branch,root_solution:$root,variant:$variant,ksu_type:$type,ksu_commit:$commit,nomount_commit:$nomount,lock:$lock,
+      '{kernel_branch:$branch,performance:$performance,root_solution:$root,variant:$variant,ksu_type:$type,ksu_commit:$commit,nomount_commit:$nomount,lock:$lock,
         integrations:{susfs_commit:$susfs,zeromount_patch_commit:$zero,anykernel_commit:$ak,kpm_enabled:($kpm=="1")}}' >> "$tmp/jobs"
   done <<< "$roots"
 done <<< "$branches"

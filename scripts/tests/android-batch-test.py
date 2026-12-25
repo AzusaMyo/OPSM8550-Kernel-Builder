@@ -6,10 +6,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 scripts = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(scripts))
+from kernel_tuning import runtime_script
+
 roots = ("SukiSU-Ultra-with-susfs-nomount-KPM", "BakaSU-with-susfs-nomount", "KernelSU-Next-with-susfs-nomount")
 root_inputs = ("SukiSU Nova + SUSFS + NoMount + KPM (experimental)",
                "BakaSU + SUSFS + NoMount (experimental)", "KernelSU-Next + SUSFS + NoMount (experimental)")
@@ -19,7 +24,7 @@ def read_env(path):
     return dict(line.split("=", 1) for line in path.read_text().splitlines())
 
 
-def pack(package, target=None, gate=True, change_line=None, detector=True):
+def pack(package, target=None, gate=True, change_line=None, detector=True, corrupt_runtime=False):
     with zipfile.ZipFile(next(package.glob("*.zip")), "w") as archive:
         android = target or package.name.split("-A")[-1]
         root = package.name.split("-", 4)[4].rsplit("-A", 1)[0]
@@ -41,6 +46,7 @@ def pack(package, target=None, gate=True, change_line=None, detector=True):
         archive.writestr("META-INF/com/google/android/update-binary",
                          "slot" + detect + "do_devicecheck;\n" + (check if gate else "") + "ash anykernel.sh;\n")
         archive.write(package / "build-info.json", "build-info.json")
+        archive.writestr("performance.sh", b"changed" if corrupt_runtime else runtime_script(jobs[0]["performance"]))
         archive.write(next(package.glob("Image-*")), "Image")
 
 
@@ -81,7 +87,8 @@ fi
     git.chmod(0o755)
     calls = fixture / "calls"
     env["GITHUB_SHA"] = "a" * 40
-    plan_env = dict(env, INPUT_BUILD_PROFILE="SM8650 | OnePlus 12 | crDroid",
+    plan_env = dict(env, INPUT_PERFORMANCE_PROFILE="D - Balanced", INPUT_SWAPPINESS="80",
+                    INPUT_BUILD_PROFILE="SM8650 | OnePlus 12 | crDroid",
                     INPUT_CLANG_CHOICE="Recommended (auto-select based on branch)",
                     INPUT_BUILD_MODE="Full build and publish release", CALLS=str(calls),
                     MATRIX_KERNEL_BRANCHES=json.dumps(["16.0", "17.0"]),
@@ -99,6 +106,8 @@ fi
     assert all(source["lock"]["KERNEL_CLONE_DIR"] == "sm8650" for source in sources)
     pins = json.loads((scripts / "config/pins.json").read_text())
     for job in jobs:
+        assert job["performance"]["kernel"] == {"mglru": "Enable", "rcu_lazy": "Enable"}
+        assert job["performance"]["runtime"] == {"cpu_uclamp": "3", "swappiness": "80"}
         assert job["integrations"] == {
             "susfs_commit": pins["susfs"]["v24_commits"]["gki-android14-6.1"],
             "zeromount_patch_commit": "", "anykernel_commit": pins["anykernel"]["commit"],
@@ -247,7 +256,7 @@ printf '{"status":"%s","merge_base_commit":{"sha":"%s"}}' "$ANCESTRY" "$ANCESTOR
             stem = f"profile_{root}_111111111111_20261105_000000_A{android}"
             job = next(j for j in jobs if j["variant"] == f"{root}-A{android}")
             lock = job["lock"]
-            info = {**job["integrations"], "profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
+            info = {**job["integrations"], "performance": job["performance"], "profile_id": env["PROFILE_ID"], "soc": "sm8650", "target": "OnePlus 12",
                     "device_codenames": ["waffle"], "accepted_device_ids": ["waffle", "OP5929L1", "OP595DL1"],
                     "branch": f"{android}.0", "modules_branch": f"{android}.0", "modules_commit": "2"*40,
                     "nomount_commit": "1"*40,
@@ -271,6 +280,10 @@ printf '{"status":"%s","merge_base_commit":{"sha":"%s"}}' "$ANCESTRY" "$ANCESTOR
     subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, check=True)
     assert read_env(metadata)["ARTIFACT_NAME"] == f"kernel-package-123-1-{roots[-1]}"
     first_key = read_env(metadata)["CCACHE_KEY"]
+    metadata.unlink()
+    tuned_env = dict(env, PERFORMANCE_PLAN=json.dumps(jobs[0]["performance"]))
+    subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=tuned_env, check=True)
+    assert read_env(metadata)["CCACHE_KEY"] != first_key
     metadata.unlink()
     env["GITHUB_RUN_ATTEMPT"] = "2"
     subprocess.run(["bash", str(scripts / "set-build-metadata.sh")], env=env, check=True)
@@ -350,13 +363,15 @@ printf '{"status":"%s","merge_base_commit":{"sha":"%s"}}' "$ANCESTRY" "$ANCESTOR
                      ("SLOT_SELECT=active;", "SLOT_SELECT=inactive;"), ("IS_SLOT_DEVICE=1", "IS_SLOT_DEVICE=0")):
         pack(newer, change_line=mutation)
         reject()
+    pack(newer, corrupt_runtime=True)
+    reject()
     pack(newer, detector=False)
     reject()
     manifest = newer / "build-info.json"
     saved = manifest.read_bytes()
     for key in ("kernelsu_commit", "nomount_commit", "modules_commit", "kernel_commit", "builder_commit", "profile_id", "root_solution",
                 "supported_android_versions", "accepted_device_ids", "anykernel_commit", "susfs_commit",
-                "zeromount_patch_commit", "kpm_enabled"):
+                "zeromount_patch_commit", "kpm_enabled", "performance"):
         manifest.write_text(json.dumps({**json.loads(saved), key: not json.loads(saved)[key] if key == "kpm_enabled" else "0" * 40}))
         pack(newer)
         reject()

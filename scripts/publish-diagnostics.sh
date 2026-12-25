@@ -37,6 +37,7 @@ append_file_block() {
 }
 
 {
+  python3 "$(dirname "${BASH_SOURCE[0]}")/kernel_tuning.py" summary
   echo "### Build diagnostics"
   echo
   echo "- Root solution: ${KSU_TYPE}"

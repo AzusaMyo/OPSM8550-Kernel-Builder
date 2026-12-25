@@ -46,6 +46,7 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 | **Root solution** | 既定の `No root changes` はソースをそのまま使います（一部のコミュニティソースには root が組み込み済みです）。root 実装を 1 つ選ぶか、3 種一括ビルドを選ぶこともできます。 |
 | **Root add-ons** | 既定は `None`。対応する root 実装には SUSFS / NoMount / ZeroMount を追加できます。無効な組み合わせは計画段階でエラーになります。 |
 | **Build mode** | 初回や上流の更新後は、まず `Patch/config validation only` を実行してください。ZIP が必要なときは `Full build (artifact only)` を選びます。 |
+| **Performance profile** | `Stock` は上流の設定を維持します。日常、ゲーム、省電力、バランス、性能重視の各設定も選べます。[個別設定と任意の root スクリプト](docs/tuning.md) |
 
 4. 実行が終わったら、実行ページから `kernel-package-*` アーティファクト（保存期間 14 日）をダウンロードし、[書き込み前の確認](#書き込み前の確認)に進みます。
 

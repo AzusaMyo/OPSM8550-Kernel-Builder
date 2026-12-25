@@ -112,6 +112,15 @@ if [[ -n "$KERNEL_MAKE_FLAGS" ]]; then
   echo "[config] Device make flags: ${KERNEL_MAKE_FLAG_ARRAY[*]}"
 fi
 
+if [[ -n "${PERFORMANCE_PLAN:-}" ]]; then
+  optimization="$(jq -r '.kernel.optimization // "Stock"' <<< "$PERFORMANCE_PLAN")"
+  case "$optimization" in
+    Stock) ;;
+    O2|O3) MAKE_ARGS+=("KCFLAGS=-$optimization") ;;
+    *) echo "::error::Invalid kernel compiler optimization"; exit 1 ;;
+  esac
+fi
+
 configure_finasu_manager
 
 ccache --zero-stats || true
@@ -181,7 +190,9 @@ apply_rom_gki_module_compat_config arch/arm64/configs/gki_defconfig
 make "${MAKE_ARGS[@]}" gki_defconfig "${ACTIVE_CONFIG_ARRAY[@]}"
 apply_variant_configs out/.config
 apply_rom_gki_module_compat_config out/.config
+python3 "$SCRIPT_DIR/kernel_tuning.py" apply out/.config
 make "${MAKE_ARGS[@]}" olddefconfig
+python3 "$SCRIPT_DIR/kernel_tuning.py" verify out/.config
 
 require_config_enabled  out/.config CONFIG_MODULES
 require_config_enabled  out/.config CONFIG_MODULE_UNLOAD

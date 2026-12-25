@@ -372,6 +372,10 @@ done
 # Cache-hit AnyKernel3 packaging must succeed offline without calling git fetch.
 (
   cd "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work"
+  export PERFORMANCE_PLAN
+  PERFORMANCE_PLAN="$(INPUT_PERFORMANCE_PROFILE="D - Balanced" python3 "$SCRIPT_DIR/../kernel_tuning.py" plan)"
+  printf '%s\n' CONFIG_LRU_GEN=y CONFIG_LRU_GEN_ENABLED=y CONFIG_RCU_LAZY=y \
+    '# CONFIG_RCU_LAZY_DEFAULT_OFF is not set' > sm8650/out/.config
   PATH="$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin:$PATH" \
   SOC=sm8650 \
   PROFILE_ID=sm8650-oneplus12-lineage \
@@ -399,12 +403,15 @@ done
   ANYKERNEL_COMMIT="$ANYKERNEL_PACKAGE_COMMIT" \
   bash "$ANYKERNEL_PACKAGE_SCRIPT" >/dev/null
 )
-op12_zip="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-lineage_KernelSU-Next-with-susfs_111111111111_20260101_000002_rom-gki-compat.zip"
+tuning_tag="$(jq -er '.performance.tag | select(startswith("Balanced-"))' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/build-info.json")"
+op12_zip="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-lineage_KernelSU-Next-with-susfs_111111111111_20260101_000002_rom-gki-compat_${tuning_tag}.zip"
 test -s "$op12_zip" \
   || fail "OnePlus 12 package with cached AnyKernel3 checkout was not produced"
 op12_unpack="$FIXTURE_DIR/unpack-op12"
 mkdir -p "$op12_unpack"
 unzip -q "$op12_zip" -d "$op12_unpack"
+grep -Fxq "cpu='3'" "$op12_unpack/performance.sh" || fail "missing Balanced CPU setting"
+grep -Fxq "swap='100'" "$op12_unpack/performance.sh" || fail "missing Balanced swap setting"
 grep -Fxq 'supported.versions=17' "$op12_unpack/anykernel.sh" \
   || fail "crDroid 13 OnePlus 12 package does not enforce Android 17"
 assert_eq "magisk-arm64-magiskboot" \

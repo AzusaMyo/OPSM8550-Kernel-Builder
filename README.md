@@ -53,6 +53,7 @@ provenance manifest and checksums.
 | **Root solution** | `No root changes` keeps the source as-is (some community sources already bundle a root). Otherwise pick an engine or the three-root batch. |
 | **Root add-ons** | `None`, or SUSFS / NoMount / ZeroMount for compatible engines. Invalid combinations fail during planning. |
 | **Build mode** | For a first try or after an upstream update, run `Patch/config validation only`. Then use `Full build (artifact only)` to get a ZIP. |
+| **Performance profile** | Keep `Stock` for upstream defaults, or choose Daily, Gaming, Battery, Balanced or Performance. [Individual overrides and optional root settings](docs/tuning.md) |
 
 4. When the run finishes, download the `kernel-package-*` artifact from the run
    page (kept for 14 days) and go through [Before flashing](#before-flashing).

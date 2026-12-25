@@ -17,6 +17,7 @@ Shell implementation used by the GitHub Actions workflows.
 | `check-root-updates.sh` | Reports upstream release changes and branch divergence without modifying pins. |
 | `check-upstreams.sh` | Resolves all supported profiles against live upstream refs for the scheduled health workflow. |
 | `check-upstream-integrations.sh` | Resolves one source pair and smoke-tests each integration in a fresh checkout using shared local Git objects. |
+| `kernel_tuning.py` | Resolves [kernel presets](../docs/tuning.md), applies and checks Kconfig, and renders the optional runtime script. |
 | `resolve-profile.sh` | Resolves a valid device/source profile, branch, toolchain, add-ons, and every upstream input to exact commits. |
 | `plan-build.sh` | Locks kernel/modules per branch and shares root and NoMount revisions across branches. |
 | `set-build-metadata.sh` | Assigns package/diagnostics artifact names and branch-specific cache keys; Android batches add A16/A17 labels. |

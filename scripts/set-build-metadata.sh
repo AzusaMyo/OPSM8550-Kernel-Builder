@@ -10,6 +10,10 @@ ARTIFACT_NAME="kernel-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${KSU_TYPE}
 DIAGNOSTICS_NAME="kernel-diagnostics-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${KSU_TYPE}${ANDROID_VARIANT:+-${ANDROID_VARIANT}}"
 CCACHE_SHARED_PREFIX="${RUNNER_OS}-ccache-v2-${SOC}-${SOURCE_SLUG}-${PROFILE_ID}-${SAFE_KERNEL_BRANCH}-${CLANG_VERSION}"
 CCACHE_KEY_PREFIX="${CCACHE_SHARED_PREFIX}-${KSU_TYPE}-${ROM_GKI_MODULE_COMPAT}"
+if [[ -n "${PERFORMANCE_PLAN:-}" ]]; then
+  tuning_tag="$(jq -er '.tag | strings' <<< "$PERFORMANCE_PLAN")"
+  CCACHE_KEY_PREFIX+="${tuning_tag:+-$tuning_tag}"
+fi
 snapshot_week="$(date -u +%G-W%V)"
 CCACHE_INPUTS="$(printf '%s\n' "${KERNEL_COMMIT:-}" "${MODULES_COMMIT:-}" "${KSU_COMMIT:-}" \
   "${SUSFS_COMMIT:-}" "${NOMOUNT_COMMIT:-}" "${ZEROMOUNT_COMMIT:-}" \
