@@ -96,7 +96,7 @@
 | `Batch (SukiSU + BakaSU + KernelSU-Next)` | 🧪 | 🧪 | 🧪 | 🧪 | — |
 
 - **SUSFS** 用於向應用程式隱藏 Root 痕跡。**NoMount** 與 **ZeroMount** 透過 VFS 路徑重新導向取代掛載，兩者不會同時啟用。
-- **請使用配套的管理器。** FinaSU 需要配套的 v2.1.1 管理器，核心驅動與管理器必須同步更新。
+- **請使用配套的管理器。** FinaSU 需要配套的 v2.2.0 管理器，核心驅動與管理器必須同步更新。
 - 批次模式會依所選附加元件，為三個 Root 方案各產生一個變體。
 
 固定版本、管理器配套關係、UAPI 版本與各方案細節詳見 [docs/root.md](docs/root.md)。
@@ -188,7 +188,7 @@ ZIP 只接受建置分支對應的 Android 版本。請使用與 ROM 一致的�
 <details>
 <summary><b>FinaSU 管理器顯示未安裝</b></summary>
 
-請安裝 [docs/root.md](docs/root.md#finasu) 中列出的配套 FinaSU v2.1.1 管理器，並同步更新核心與管理器。
+請安裝 [docs/root.md](docs/root.md#finasu) 中列出的配套 FinaSU v2.2.0 管理器，並同步更新核心與管理器。
 </details>
 
 <details>

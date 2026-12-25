@@ -109,7 +109,7 @@ The accepted device IDs of each ZIP, per-source notes and branch rules are in
 - **SUSFS** hides root traces from apps. **NoMount** and **ZeroMount** redirect
   VFS paths instead of mounting; they are never combined with each other.
 - **Use the matching manager app.** FinaSU builds require the paired FinaSU
-  v2.1.1 Manager; update the kernel and Manager together.
+  v2.2.0 Manager; update the kernel and Manager together.
 - The batch builds three variants (one per engine) with the chosen add-on.
 
 Pinned revisions, manager pairing, UAPI versions and per-engine details are in
@@ -234,7 +234,7 @@ system partition so the installer can read the ROM's `build.prop`.
 <details>
 <summary><b>FinaSU Manager says it is not installed</b></summary>
 
-Install the paired FinaSU v2.1.1 Manager listed in [docs/root.md](docs/root.md#finasu)
+Install the paired FinaSU v2.2.0 Manager listed in [docs/root.md](docs/root.md#finasu)
 and update the kernel and Manager together.
 </details>
 

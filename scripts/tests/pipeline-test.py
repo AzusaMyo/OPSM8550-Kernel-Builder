@@ -52,10 +52,12 @@ with tempfile.TemporaryDirectory() as temp:
     assert "80.0% (4/5" in summary and "1.5 MiB" in summary
     assert "hit rate" not in cache_summary("cache_miss 0")
 
+    pins = json.loads((scripts / "config/pins.json").read_text())
+    current_susfs = pins["susfs"]["v24_commits"]["gki-android14-6.1"]
     mock("git", """
 if [ "$1" = ls-remote ]; then
   printf '%s\\trefs/heads/gki-android14-5.15\\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-  printf '%s\\trefs/heads/gki-android14-6.1\\n' 84b95fd9aa1e653a8a876ccfb7ef47cff4e47586
+  printf '%s\\trefs/heads/gki-android14-6.1\\n' "$MOCK_SUSFS_HEAD"
 else
   exit 1
 fi""")
@@ -70,13 +72,14 @@ case "$2" in
   */commits/*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;;
   *) exit 1 ;;
 esac""")
-    advisory = subprocess.check_output(["bash", scripts / "check-root-updates.sh"], env=env, text=True)
+    advisory = subprocess.check_output(["bash", scripts / "check-root-updates.sh"],
+                                       env={**env, "MOCK_SUSFS_HEAD": current_susfs}, text=True)
     assert "review release" in advisory and "lookup failed" in advisory
     assert "update available (+2)" in advisory and "diverged (+21 / -14)" in advisory
     assert "UAPI 7 (expected 6)" in advisory
     assert "| Magisk |" in advisory and "| current |" in advisory
     assert "| SUSFS (gki-android14-5.15) |" in advisory and "update available (review manually)" in advisory
-    assert "| SUSFS (gki-android14-6.1) |" in advisory
+    assert f"| SUSFS (gki-android14-6.1) | `{current_susfs[:12]}` | `{current_susfs[:12]}` | current |" in advisory
     mock("git", f'exec "{shutil.which("git")}" "$@"')
 
     mock("df", 'echo avail; echo "$((DISK * 1073741824))"')

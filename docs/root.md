@@ -68,15 +68,15 @@ version and publishes all six builds under that tag.
 
 ## FinaSU
 
-FinaSU is pinned to [`LyraVoid/FinaSU v2.1.1`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.1.1),
-commit `19ab34b16668c09dc62a544b1d6f500712c61807`.
+FinaSU is pinned to [`LyraVoid/FinaSU v2.2.0`](https://github.com/LyraVoid/FinaSU/releases/tag/v2.2.0),
+commit `708bf72d7864dbcb3c20ff79f09b756e5ce587eb`.
 
 > [!IMPORTANT]
 > Install the matching official
-> [`FinaSU_v2.1.1_33448-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.1.1/FinaSU_v2.1.1_33448-release.apk)
-> (SHA-256 `1a0df85ebddd94c90f4d610975e502913244cb980d0d2eb7d25c27282db29e96`)
-> and update the kernel and Manager together. Version 2.1.1 restores the
-> upstream UID policy and fastbootd ioctl numbers. The reported UAPI remains 7.
+> [`FinaSU_v2.2.0_33457-release.apk`](https://github.com/LyraVoid/FinaSU/releases/download/v2.2.0/FinaSU_v2.2.0_33457-release.apk)
+> (SHA-256 `1c0803f9137e9317e81002742451ed4e07523c78932f1e4739b9711160e32bf3`)
+> and update the kernel and Manager together. The driver retains UAPI 7
+> and the upstream UID policy and fastbootd ioctl numbers.
 
 **Build configuration.** All FinaSU presets enable the driver's KPROBES/EXT4
 dependencies, `CONFIG_KALLSYMS_ALL`, dynamic manager support, installed UAPI
@@ -86,7 +86,7 @@ blob, and full builds and packaging also check its bytes in the final Image. A
 guarded patch moves netisolate's 2064-byte empty cleanup policy from the kernel
 stack to read-only storage, preserving the cleanup order.
 
-**Manager certificate.** The verified v2.1.1 manager certificate
+**Manager certificate.** The verified v2.2.0 manager certificate
 (`2d89b50a…5d448458`, 716 bytes, unchanged since v1.2.1) is supplied in the
 release signature slot. Both post-build verification and packaging check that
 the final Image contains this certificate hash; `build-info.json` records the
@@ -97,9 +97,9 @@ default certificate can boot but reject FinaSU Manager as not installed.
 **Hook backends and SUSFS.** The base and NoMount-only presets use Tracepoint.
 SUSFS presets use FinaSU's Built-In-only **SUSFS Inline** backend and apply the
 kernel-side SUSFS v2.4.0 patch. FinaSU supplies the driver interface. Each
-pinned snapshot matches FinaSU's Kconfig and command dispatcher. These
-snapshots precede the `sus_path_uid_filter` command, which FinaSU v2.1.1 does
-not implement.
+pinned snapshot matches FinaSU's Kconfig and command dispatcher. The v2.2.0
+Manager supports `sus_path_uid_filter`, but the built-in driver lacks that
+command, so these presets keep the earlier snapshots listed below.
 
 | SUSFS target | Pinned commit |
 | --- | --- |
@@ -108,7 +108,7 @@ not implement.
 | `gki-android14-5.15` | `10751e3c83f6e63f886cd2af937fd0a34463824b` |
 | `gki-android14-6.1` | `69b8e734920b8f9ed885ab8d112969719698e242` |
 
-**NoMount.** The NoMount presets build FinaSU v2.1.1's vendored NoMount v2.4.0
+**NoMount.** The NoMount presets build FinaSU v2.2.0's vendored NoMount v2.4.0
 driver (API **24**) into the kernel with `CONFIG_NOMOUNT=y` and `CONFIG_KEYS=y`.
 The four source files are checked against their recorded SHA-256 values. This
 keeps the kernel's rule format aligned with the paired Manager/ksud; it does
@@ -174,7 +174,7 @@ package names and provenance use `BakaSU`.
 - SUSFS builds require upstream v2.3.0 or newer and explicitly verify the
   `SUS_MAP` and `OPEN_REDIRECT` features in the final config.
 - BakaSU, KernelSU-Next, and Nova native SUSFS presets without ZeroMount use
-  the December 8 SUSFS v2.4.0 snapshots. FinaSU uses its own reviewed v2.4.0
+  the December 24, 2026 SUSFS v2.4.0 snapshots. FinaSU uses its own reviewed v2.4.0
   snapshots to match its command dispatcher. ZeroMount presets retain the
   driver and SUSFS v2.3.0 combinations that match the VFS patches.
 - The crDroid Android 17 `vfs_statx()` compatibility fix preserves its
