@@ -23,11 +23,19 @@ for section in ("kernel", "runtime"):
 call, dispatch = main.split("  workflow_dispatch:\n", 1)
 dispatch = dispatch.split("\npermissions:", 1)[0]
 advanced_menu = advanced.split("  workflow_dispatch:\n", 1)[1].split("\npermissions:", 1)[0]
-for key, values in choices.items():
-    assert f"      {key}:\n" not in dispatch
-    block = re.search(rf"^      {key}:\n((?:        .+\n)+)", advanced_menu, re.M)[1]
+
+
+def check_dropdown(menu, key, values):
+    block = re.search(rf"^      {key}:\n((?:        .+\n)+)", menu, re.M)[1]
     assert f"default: {values[0]}\n" in block
     assert [item.strip('"') for item in re.findall(r"^          - (.+)$", block, re.M)] == values
+
+
+check_dropdown(dispatch, "performance_profile", ["Stock", "A - Daily", "B - Gaming", "C - Battery", "D - Balanced"])
+for key, values in choices.items():
+    if key != "performance_profile":
+        assert f"      {key}:\n" not in dispatch
+    check_dropdown(advanced_menu, key, values)
     assert f"      {key}:\n        type: string\n        default: {values[0]}\n" in call
     assert "INPUT_" + key.upper() + ": ${{ inputs." + key + " || '" + values[0] + "' }}" in main
     assert "      " + key + ": ${{ inputs." + key + " }}" in advanced

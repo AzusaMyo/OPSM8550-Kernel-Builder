@@ -2,13 +2,14 @@
 
 [← Back to README](../README.md)
 
-**Build OnePlus Kernel** uses Stock settings. To select an experimental preset
-or override individual settings, open **Build OnePlus Kernel (Advanced / Debug)**.
+Both workflows offer **Stock** (default), **A - Daily**, **B - Gaming**,
+**C - Battery** and **D - Balanced**. For the extra **Performance** preset or
+individual overrides, open **Build OnePlus Kernel (Advanced / Debug)**.
 Measure the results on your device before choosing a daily build.
 
 ## Pick a starting point
 
-For a first test of **MGLRU alone**, leave `performance_profile` on `Stock`,
+To test **MGLRU alone** in Advanced / Debug, leave `performance_profile` on `Stock`,
 choose `mglru = Enable` and leave every other option on `Preset`. Use the
 same source commits, compiler, ROM, and root selection for your control build.
 

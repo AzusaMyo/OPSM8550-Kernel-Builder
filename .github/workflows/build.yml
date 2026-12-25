@@ -1,6 +1,6 @@
 name: Build OnePlus Kernel
 run-name: >-
-  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.build_mode }}
+  ${{ inputs.build_profile }} | ${{ inputs.root_solution }}${{ inputs.root_addons != 'None' && format(' + {0}', inputs.root_addons) || '' }}${{ inputs.kernel_branch != 'Auto (recommended)' && format(' | {0}', inputs.kernel_branch) || '' }} | ${{ inputs.performance_profile }} | ${{ inputs.build_mode }}
 
 on:
   workflow_call:
@@ -142,6 +142,16 @@ on:
           - Patch/config validation only
           - Full build (artifact only)
           - Full build and publish release
+      performance_profile:
+        description: Experimental performance preset. Optional runtime settings require manual root access.
+        type: choice
+        default: Stock
+        options:
+          - Stock
+          - A - Daily
+          - B - Gaming
+          - C - Battery
+          - D - Balanced
 
 permissions:
   contents: read
