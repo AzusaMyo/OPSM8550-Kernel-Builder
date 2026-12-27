@@ -152,7 +152,7 @@ OnePlus 12 使用 Resurrected Remix（Android 17）時，請選擇 **Auto (recom
 | --- | --- |
 | 舊分支 | 主工作流程未列出的 Android 12–15 舊分支。 |
 | Clang 覆寫 | 指定 AOSP Clang 版本。與推薦版本不一致時會發出警告，一般建議維持 **Recommended**。 |
-| `source_commits` | 重現建置：手動指定一個分支，依序輸入核心與模組的 40 位小寫提交 SHA，中間以空格分隔（核心在前）。適用於全部機型，但自動分支與雙 Android 批次模式無法使用。 |
+| `source_commits` | 手動選擇單一分支，貼上[版本表](scripts/config/rom-releases.json)中的 crDroid ID（例如 `crDroid-12.14-20261120-salami`），或依序填入核心與模組的 40 位小寫 SHA，以空格分隔（適用所有機型）。留空則使用分支最新提交。[詳細說明](docs/devices.md#reproducing-a-source-pair) |
 | `op12_a16_source_commits` | 僅用於 OnePlus 12 crDroid `16.0` 的舊版固定方式。兩個提交輸入欄只能填寫其中一個。 |
 | `share_sources` | 批次建置時每個分支只下載一次原始碼。會增加一個前置任務，建議先比較耗時再常態啟用。 |
 | ROM GKI module compatibility | 僅限 OnePlus 12 crDroid。用於解決 `rfkill.ko` 導致 Wi-Fi 無法載入的實驗性選項，會降低模組保護，且無法消除 ABI 或韌體差異。 |

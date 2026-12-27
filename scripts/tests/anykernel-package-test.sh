@@ -378,8 +378,9 @@ done
     '# CONFIG_RCU_LAZY_DEFAULT_OFF is not set' > sm8650/out/.config
   PATH="$ANYKERNEL_PACKAGE_FIXTURE_DIR/bin:$PATH" \
   SOC=sm8650 \
-  PROFILE_ID=sm8650-oneplus12-lineage \
+  PROFILE_ID=sm8650-oneplus12-crdroid \
   TARGET_NAME='OnePlus 12' \
+  ROM_RELEASE=crDroid-13.2-20261222-waffle \
   DEVICE_CODENAMES=waffle \
   DEVICE_NAMES='waffle OP5929L1 OP595DL1' \
   SUPPORTED_ANDROID_VERSIONS=17 \
@@ -403,8 +404,12 @@ done
   ANYKERNEL_COMMIT="$ANYKERNEL_PACKAGE_COMMIT" \
   bash "$ANYKERNEL_PACKAGE_SCRIPT" >/dev/null
 )
+jq -e '.rom_release == "crDroid-13.2-20261222-waffle"' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/build-info.json" >/dev/null \
+  || fail "Missing ROM release in build metadata"
+grep -Fq 'ROM release: crDroid-13.2-20261222-waffle' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/release-notes.md" \
+  || fail "Missing ROM release in release notes"
 tuning_tag="$(jq -er '.performance.tag | select(startswith("Balanced-"))' "$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/build-info.json")"
-op12_zip="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-lineage_KernelSU-Next-with-susfs_111111111111_20260101_000002_rom-gki-compat_${tuning_tag}.zip"
+op12_zip="$ANYKERNEL_PACKAGE_FIXTURE_DIR/work/release-assets/sm8650-oneplus12-crdroid_KernelSU-Next-with-susfs_111111111111_20260101_000002_crDroid-13.2-20261222-waffle_rom-gki-compat_${tuning_tag}.zip"
 test -s "$op12_zip" \
   || fail "OnePlus 12 package with cached AnyKernel3 checkout was not produced"
 op12_unpack="$FIXTURE_DIR/unpack-op12"

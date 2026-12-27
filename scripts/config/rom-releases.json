@@ -1,0 +1,247 @@
+{
+  "crDroid-13.2-20261226-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "f16ccb99ccbb505d567daa37042df8c8a12bf05e",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "13de46e1b149498355853728ed5e23eeebd0f2ca3923fac1d99e469492eb876a"
+  },
+  "crDroid-13.2-20261226-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "17.0",
+    "kernel": "f16ccb99ccbb505d567daa37042df8c8a12bf05e",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "f2b6c55c610e13bfe966f07a0a21c04ed4e9999199d9fd14af055a869891a824"
+  },
+  "crDroid-13.2-20261226-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "f16ccb99ccbb505d567daa37042df8c8a12bf05e",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "8c16907970439b6b92a76e3000e6bf0dfae480685f623b18b310bef61488ce6d"
+  },
+  "crDroid-13.2-20261222-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "17.0",
+    "kernel": "4091cd2fbe730d381ea79bfa5506c83fbaf464c5",
+    "modules": "65f745b842186389ea03997a8e523ae45f6098d5",
+    "manifest_sha256": "d05cfc23a26953dc387e1109815e66852eaecb7ca66a79eae640e55509393b4b"
+  },
+  "crDroid-13.2-20261214-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "171855a5c76666d6f7afd0a83c6a471ab415dbcc",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "6c011875f0abc294e7a7b9011a70ce93d5b1bfb166dc09a80eda9cd1b8809967"
+  },
+  "crDroid-13.2-20261214-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "17.0",
+    "kernel": "171855a5c76666d6f7afd0a83c6a471ab415dbcc",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "7dfdc51958475fc49a486e4876615e7874299b4cbaaaa9c872fa068ec2586756"
+  },
+  "crDroid-13.2-20261214-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "234529557a87282cfc03ee42508a880b0824bd29",
+    "modules": "619aa2aab4788b7f2d1fbf66f02ac5d3b6f31e55",
+    "manifest_sha256": "a6293800d157f34cf312bea717649d7d9d13568624ea487e06b3a3f4afbf7256"
+  },
+  "crDroid-13.1-20261201-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "17.0",
+    "kernel": "4091cd2fbe730d381ea79bfa5506c83fbaf464c5",
+    "modules": "1ae1387774a8915beff1669a65104f13e8299440",
+    "manifest_sha256": "ed3632eb820a0c8861eab758f0c9bd13ef916e06c3c2dc9dfc9a565dfb15af21"
+  },
+  "crDroid-13.1-20261130-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "2812009c66e59bd1156957e68af20a7c12d6cefa2b1039cd85215f1596892917"
+  },
+  "crDroid-13.1-20261130-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "3be8ec8fd637af75ef20f4013fdbb8c0a14df9ca6fed547b4c0f0ac91c3a0164"
+  },
+  "crDroid-13.1-20261130-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "e45ac655973b6dfd2d8ea6e6719c28543e891f6f28e9a47206ea8a5f1c48901d"
+  },
+  "crDroid-13.1-20261123-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "17.0",
+    "kernel": "4091cd2fbe730d381ea79bfa5506c83fbaf464c5",
+    "modules": "1ae1387774a8915beff1669a65104f13e8299440",
+    "manifest_sha256": "12d7b5f777ef5bd8c834de36e692b3d0aa5d6d1d5a55b3b0827b51fa2d75a92e"
+  },
+  "crDroid-13.1-20261123-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "79cb2fd8d33811c964c3e05f7a5120411ad5370b0f2711ae5432cecdeba431d1"
+  },
+  "crDroid-13.1-20261123-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "240fda8ce7da233d82f3ba4d89fb7aee95c7acd7c2f7fb0be66e8ab3be3a2492"
+  },
+  "crDroid-13.1-20261123-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "0d46fea7dc31b58184102fe5c1983d8d65019f23996145a3f2685f0c0394ba5b"
+  },
+  "crDroid-13.1-20261117-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "17.0",
+    "kernel": "0675a4fb5fe515d69d7ea78dada3bd47836ffa2d",
+    "modules": "1ae1387774a8915beff1669a65104f13e8299440",
+    "manifest_sha256": "aad7ac56451367956b611bd291faa54e1255c87e91d54448ed19359f2b96ca69"
+  },
+  "crDroid-13.1-20261117-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "63605878962d44172b8e2ea6cb4bc6fc8b410c03fb643ddc4f0ab3e40454bf97"
+  },
+  "crDroid-13.1-20261117-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "32951030801c853e3c2321782cb51d6fe83f21d08ce596d1877905bac00f177f"
+  },
+  "crDroid-13.1-20261117-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "17.0",
+    "kernel": "68fc396ad5e5367bef36cf4b809cec01d633a366",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "8de85073ffca72d59a255e0dfac8374d7b7fe04781cd1d63e0445e75d16b02b1"
+  },
+  "crDroid-13.1-20261116-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "17.0",
+    "kernel": "0675a4fb5fe515d69d7ea78dada3bd47836ffa2d",
+    "modules": "1ae1387774a8915beff1669a65104f13e8299440",
+    "manifest_sha256": "4dbbb3bf4b807bec1e50ddc483a13d1516a4db4db7264f80ee6c80fb53ec1c5c"
+  },
+  "crDroid-12.14-20261120-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "2b8a2eb448fd1113f06ea1b2b1990e4aef91d5656ace8bffa8d67a49db5e83ba"
+  },
+  "crDroid-12.14-20261119-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "7a842ba526cf7a5e63f886712485abcbce5fe24c1e6b10ee63e410a6fa47e899"
+  },
+  "crDroid-12.14-20261119-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "7714e55f28b4f1d99c60b6f5148accba293f758a1d6fdf5d280e9a03f163466a"
+  },
+  "crDroid-12.13-20261029-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "16.0",
+    "kernel": "6c0d07d008217df4afde27a351f711343e975b85",
+    "modules": "584e4b0858183996841a20effbf42316486f934a",
+    "manifest_sha256": "2e704bec87d2833896645d904ac6dfe185471f2c696356b0e83a702c6b473131"
+  },
+  "crDroid-12.13-20261029-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "f797f9f451c57e6104476603f1efdcb423b3838d4e54e0b0d1d2cb0877757408"
+  },
+  "crDroid-12.13-20261029-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "cc2c352b9e56125f97e75e3806f85879008fd473c5fe3da65ef5228d032e2d9d"
+  },
+  "crDroid-12.13-20261029-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "b92b7e7e1f03d061d886df27e0c03668ac562b6b46a0414a8ee4d54f959dcb3a"
+  },
+  "crDroid-12.12-20260920-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "873f0c54949062ceaf801baf03c26585cb4f132e894bf019cda4452e9e7cd3eb"
+  },
+  "crDroid-12.12-20260920-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "60d50a16733d2e402300bcd7d1cc66737809020467581a6f5cb0aadbb90ce15b"
+  },
+  "crDroid-12.12-20260920-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "74d183918ec84f7248f3bb85a9953fe39b661573",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "6512af94c28ee435104102fb1a38fe1bf2954445ebbb5aa0726cab2a4ad4c47f"
+  },
+  "crDroid-12.12-20260915-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "16.0",
+    "kernel": "3127ab97bcbbd4a86f7326b48fc3a1fbe6a4c12c",
+    "modules": "9c789e62f8f7f76754ff9db257ab08c4e212a6cc",
+    "manifest_sha256": "592d00767e6c8cafbe04a9aaa37b02df2d016b94f8ac7304b671f7a0f0018e9a"
+  },
+  "crDroid-12.12-20260911-salami": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "0d516eb3375ff9ab4061be32a3240f732bdbb387",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "26197f639ab55d1aa5843adced6118a22930cb10bf09343c6cf4725f572d7ac0"
+  },
+  "crDroid-12.12-20260911-benz": {
+    "profile": "sm7550-oneplus-nord-ce4-crdroid",
+    "branch": "16.0",
+    "kernel": "0d516eb3375ff9ab4061be32a3240f732bdbb387",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "c557a28408a66e6ddfb344462097d7d6879506f9907ca2a0ccac4db0a4ea0d6a"
+  },
+  "crDroid-12.12-20260911-aston": {
+    "profile": "sm8550-oneplus11-12r-crdroid",
+    "branch": "16.0",
+    "kernel": "0d516eb3375ff9ab4061be32a3240f732bdbb387",
+    "modules": "278e26271015598f27934b1f2e5a586828d07993",
+    "manifest_sha256": "da48f001ccfa7e892d88c374fb916c985e88b8c578c852821737698b7f91af32"
+  },
+  "crDroid-12.11-20260809-waffle": {
+    "profile": "sm8650-oneplus12-crdroid",
+    "branch": "16.0",
+    "kernel": "3127ab97bcbbd4a86f7326b48fc3a1fbe6a4c12c",
+    "modules": "9c789e62f8f7f76754ff9db257ab08c4e212a6cc",
+    "manifest_sha256": "b3509e4cb0f82a9d966747277a6a63035245588cec5b5a8f446d4465148cc484"
+  }
+}

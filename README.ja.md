@@ -152,7 +152,7 @@ OnePlus 12 で Resurrected Remix（Android 17）を使う場合は、**Auto (rec
 | --- | --- |
 | 旧ブランチ | メインのワークフローに表示されない Android 12〜15 の旧ブランチ。 |
 | Clang の指定 | 特定の AOSP Clang を選びます。推奨と異なる場合は警告が表示されます。通常は **Recommended** のままにしてください。 |
-| `source_commits` | ビルドの再現用。ブランチを 1 つ明示的に選び、カーネルとモジュールのコミットを、40 桁小文字の SHA で空白区切りで入力します（カーネルが先）。全プロファイルで使えますが、自動ブランチと Android 2 バージョン一括ビルドでは使えません。 |
+| `source_commits` | ブランチを 1 つ指定し、[一覧](scripts/config/rom-releases.json)の crDroid ID（例 `crDroid-12.14-20261120-salami`）か、カーネルとモジュールの 40 桁の小文字 SHA を空白区切りで入力します（SHA は全プロファイル対応）。空欄の場合はブランチの最新コミットを使います。[詳細](docs/devices.md#reproducing-a-source-pair) |
 | `op12_a16_source_commits` | OnePlus 12 crDroid `16.0` 専用の旧形式の固定入力。2 つのコミット入力欄のうち、片方のみ入力してください。 |
 | `share_sources` | 複数 root の一括ビルドで、ブランチごとにソースを 1 回だけ取得します。準備ジョブが 1 つ増えるため、常用する前に所要時間を比較してください。 |
 | ROM GKI module compatibility | OnePlus 12 crDroid 専用。`rfkill.ko` が原因で Wi-Fi が読み込まれない問題への実験的な回避策です。モジュール保護が弱まり、ABI やファームウェアの差異は解消されません。 |

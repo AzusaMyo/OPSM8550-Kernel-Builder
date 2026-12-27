@@ -84,7 +84,7 @@ MAGISK_BUSYBOX_ARM64_SHA256="${MAGISK_BUSYBOX_ARM64_SHA256:-$MAGISK_PIN_BUSYBOX_
 MAGISK_APK_PATH="${MAGISK_APK_PATH:-}"
 
 SHORT_KERNEL_COMMIT="${KERNEL_COMMIT:0:12}"
-ZIP_NAME="${PROFILE_ID}_${KSU_TYPE}_${SHORT_KERNEL_COMMIT}_${BUILD_TIMESTAMP}${ANDROID_VARIANT:+_${ANDROID_VARIANT}}"
+ZIP_NAME="${PROFILE_ID}_${KSU_TYPE}_${SHORT_KERNEL_COMMIT}_${BUILD_TIMESTAMP}${ANDROID_VARIANT:+_${ANDROID_VARIANT}}${ROM_RELEASE:+_$ROM_RELEASE}"
 if [[ "$ROM_GKI_MODULE_COMPAT" == 1 ]]; then
   ZIP_NAME="${ZIP_NAME}_rom-gki-compat"
 fi
@@ -215,6 +215,7 @@ jq -n \
   --arg modules_branch "$MODULES_BRANCH" \
   --arg kernel_commit "$KERNEL_COMMIT" \
   --arg modules_commit "$MODULES_COMMIT" \
+  --arg rom_release "${ROM_RELEASE:-}" \
   --arg clang "$CLANG_VERSION" \
   --arg kernel_make_flags "$KERNEL_MAKE_FLAGS" \
   --argjson rom_gki_module_compat "$([[ "$ROM_GKI_MODULE_COMPAT" == 1 ]] && echo true || echo false)" \
@@ -268,6 +269,7 @@ jq -n \
     modules_branch: $modules_branch,
     kernel_commit: $kernel_commit,
     modules_commit: $modules_commit,
+    rom_release: $rom_release,
     clang: $clang,
     device_kernel_make_flags: ($kernel_make_flags | split(" ") | map(select(length > 0))),
     rom_gki_module_compat: $rom_gki_module_compat,
@@ -342,7 +344,7 @@ $(python3 "$SCRIPT_DIR/kernel_tuning.py" summary)
 - Target: ${TARGET_NAME} (${SOC})
 - Device codenames: ${DEVICE_CODENAMES}
 - Accepted device IDs: ${DEVICE_NAMES}
-- Source: ${SOURCE_NAME}
+- Source: ${SOURCE_NAME}${ROM_RELEASE:+ (ROM release: $ROM_RELEASE)}
 - Branch: ${KERNEL_BRANCH}
 - Android target: ${SUPPORTED_ANDROID_VERSIONS:-unknown}
 - Kernel commit: \`${KERNEL_COMMIT}\`

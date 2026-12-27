@@ -28,7 +28,7 @@ resolve_build_profile() {
         ($p.soc // ""),
         ($p.target_name // ""),
         ($p.device_codenames // ""),
-        ($p.device_names // ""),
+        ($p.device_names // ($p.device_names_by_codename | join(" "))),
         ($p.kernel_source // ""),
         ($p.source_layout // ""),
         ($p.kernel_repo_override // ""),

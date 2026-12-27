@@ -206,11 +206,45 @@ is inferred from the complete ROM branch name.
 
 ## Reproducing a source pair
 
-In Advanced, choose one explicit branch and supply `source_commits` as two
-full lowercase SHA values separated by a space, kernel first. This works
-across all profiles. The planner checks each commit against its branch tip
-or verifies ancestry with the GitHub compare API. An inaccessible comparison,
-unrelated commit, automatic branch or dual-Android batch fails planning.
+In **Build OnePlus Kernel (Advanced / Debug)**, choose the matching profile
+and one explicit branch. Leave **Source revision** (`source_commits`) blank
+for the latest commits, or use one of the formats below. Both require a
+single branch. Auto and the dual-Android batch cannot select a pinned pair.
+
+### Match an installed crDroid build
+
+Copy the exact ID from the [release catalog](../scripts/config/rom-releases.json).
+Match the version, build date and device codename from the ROM ZIP. For example,
+`crDroidAndroid-16.0-20261120-salami-v12.14.zip` uses the OnePlus 11 / 12R
+crDroid profile, branch `16.0` and ID `crDroid-12.14-20261120-salami`.
+
+Unknown IDs, mismatched profiles and wrong branches stop planning. There is
+no nearest-date or latest fallback. On the shared OnePlus 11 / 12R profile,
+a release ID narrows the ZIP's device check to the specified phone.
+The ZIP checks device and Android version, so check the exact ROM build
+yourself against the ID in the ZIP and Image filenames, the release notes
+or `rom_release` in `build-info.json`.
+
+Each entry comes from the ROM's `/product/etc/build-manifest.xml`. The
+catalog pins both repositories even if upstream has since rewritten the
+branch. Checkout verifies both SHAs. If an object is unavailable, the build
+fails. No ROM is downloaded by the workflow.
+
+To add a release, match the official [OTA record](https://github.com/crdroidandroid/android_vendor_crDroidOTA)
+to the ZIP, then extract the manifest from its product partition or run
+`adb pull /product/etc/build-manifest.xml` on that exact build. Check the
+project names and upstream branches against the profile. Copy the full
+`revision` values for `android_kernel_oneplus_<soc>` and its `-modules`
+project (Nord CE4 also uses `sm8550`). Record the SHA-256 of the unmodified
+XML in `manifest_sha256`. Confirm both commits can be fetched from their
+repositories. Never infer a pair from a release date alone.
+
+### Supply two commits manually
+
+For any profile, enter two full lowercase SHA values separated by a space,
+kernel first. The planner checks each manual commit against its branch
+tip or verifies ancestry with the GitHub compare API. An inaccessible
+comparison or unrelated commit fails planning.
 
 The older `op12_a16_source_commits` option remains available for historical
 OnePlus 12 crDroid 16.0 revisions. Fill in only one of the two inputs. With

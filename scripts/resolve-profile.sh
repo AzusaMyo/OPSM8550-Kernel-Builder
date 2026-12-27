@@ -7,6 +7,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/profile-data.sh
 . "${SCRIPT_DIR}/lib/profile-data.sh"
+# shellcheck source=lib/rom-releases.sh
+. "${SCRIPT_DIR}/lib/rom-releases.sh"
 # shellcheck source=lib/git-helpers.sh
 . "${SCRIPT_DIR}/lib/git-helpers.sh"
 # shellcheck source=lib/finasu-release.sh
@@ -109,6 +111,12 @@ fi
 KERNEL_REPO="${KERNEL_REPO_OVERRIDE:-$DEFAULT_KERNEL_REPO}"
 MODULES_REPO="${MODULES_REPO_OVERRIDE:-$DEFAULT_MODULES_REPO}"
 
+if [[ -n "${INPUT_SOURCE_COMMITS:-}" && ( "$ANDROID_BATCH_BUILD" != 0 ||
+      ( "$INPUT_BRANCH_MODE" != manual && "$INPUT_BRANCH_MODE" != 'I want to select the branch myself' ) ) ]]; then
+  echo "::error::Choose one explicit kernel branch for a ROM ID or source pins."
+  exit 1
+fi
+
 if [[ "$INPUT_BRANCH_MODE" == "Use the recommended branch automatically" ]]; then
   KERNEL_BRANCH="${REQUIRED_KERNEL_BRANCH:-$RECOMMENDED_KERNEL_BRANCH}"
   if [[ -z "$KERNEL_BRANCH" ]]; then
@@ -144,6 +152,7 @@ fi
 MODULES_BRANCH="${MODULES_BRANCH_OVERRIDE:-$KERNEL_BRANCH}"
 infer_android_versions "$KERNEL_BRANCH"
 
+ROM_RELEASE=""
 SOURCE_COMMITS="${INPUT_SOURCE_COMMITS:-}"
 OP12_A16_SOURCE_COMMITS="${INPUT_OP12_A16_SOURCE_COMMITS:-}"
 if [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
@@ -160,22 +169,20 @@ if [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
   SOURCE_COMMITS="$OP12_A16_SOURCE_COMMITS"
 fi
 if [[ -n "$SOURCE_COMMITS" ]]; then
-  if [[ "$ANDROID_BATCH_BUILD" != 0 || ( "$INPUT_BRANCH_MODE" != manual &&
-        "$INPUT_BRANCH_MODE" != 'I want to select the branch myself' ) ]]; then
-    echo "::error::Choose one explicit kernel branch for source pins."
-    exit 1
-  fi
   source_commit_pair='^([0-9a-f]{40}) +([0-9a-f]{40})$'
-  if [[ ! "$SOURCE_COMMITS" =~ $source_commit_pair ]]; then
-    echo '::error::Enter the full 40-character kernel SHA and modules SHA, in that order, separated by a space.'
+  if [[ "$SOURCE_COMMITS" =~ $source_commit_pair ]]; then
+    KERNEL_COMMIT="${BASH_REMATCH[1]}"
+    MODULES_COMMIT="${BASH_REMATCH[2]}"
+    # Legacy OP12 pins also support historical, no-longer-advertised branch tips.
+    if [[ -z "$OP12_A16_SOURCE_COMMITS" ]]; then
+      verify_branch_commit "$KERNEL_REPO" "$KERNEL_BRANCH" "$KERNEL_COMMIT"
+      verify_branch_commit "$MODULES_REPO" "$MODULES_BRANCH" "$MODULES_COMMIT"
+    fi
+  elif [[ -n "$OP12_A16_SOURCE_COMMITS" ]]; then
+    echo '::error::Legacy OP12 pins require two full lowercase SHAs, kernel first.'
     exit 1
-  fi
-  KERNEL_COMMIT="${BASH_REMATCH[1]}"
-  MODULES_COMMIT="${BASH_REMATCH[2]}"
-  # Legacy OP12 pins also support historical, no-longer-advertised branch tips.
-  if [[ -z "$OP12_A16_SOURCE_COMMITS" ]]; then
-    verify_branch_commit "$KERNEL_REPO" "$KERNEL_BRANCH" "$KERNEL_COMMIT"
-    verify_branch_commit "$MODULES_REPO" "$MODULES_BRANCH" "$MODULES_COMMIT"
+  else
+    resolve_rom_release "$SOURCE_COMMITS"
   fi
 elif [[ -n "${RESOLVED_SOURCE_FILE:-}" ]]; then
   declare -A source_lock=()
@@ -196,8 +203,19 @@ elif [[ -n "${RESOLVED_SOURCE_FILE:-}" ]]; then
     echo "::error::Planned Android target differs from ROM branch '$KERNEL_BRANCH'."
     exit 1
   fi
-  KERNEL_COMMIT="${source_lock[KERNEL_COMMIT]}"
-  MODULES_COMMIT="${source_lock[MODULES_COMMIT]}"
+  if [[ -n "${source_lock[ROM_RELEASE]:-}" ]]; then
+    resolve_rom_release "${source_lock[ROM_RELEASE]}"
+    if [[ "$ANDROID_BATCH_BUILD" != 0 || "$DEVICE_NAMES" != "${source_lock[DEVICE_NAMES]:-}" ||
+          "$DEVICE_CODENAMES" != "${source_lock[DEVICE_CODENAMES]:-}" ||
+          "$KERNEL_COMMIT" != "${source_lock[KERNEL_COMMIT]}" ||
+          "$MODULES_COMMIT" != "${source_lock[MODULES_COMMIT]}" ]]; then
+      echo "::error::Planned sources do not match ROM release $ROM_RELEASE."
+      exit 1
+    fi
+  else
+    KERNEL_COMMIT="${source_lock[KERNEL_COMMIT]}"
+    MODULES_COMMIT="${source_lock[MODULES_COMMIT]}"
+  fi
 else
   # Validate source branches before resolving optional root/patch dependencies.
   KERNEL_COMMIT="$(git_resolve_branch_commit "$KERNEL_REPO" "$KERNEL_BRANCH")"
@@ -314,6 +332,7 @@ esac
   echo "MODULES_BRANCH=$MODULES_BRANCH"
   echo "KERNEL_COMMIT=$KERNEL_COMMIT"
   echo "MODULES_COMMIT=$MODULES_COMMIT"
+  echo "ROM_RELEASE=$ROM_RELEASE"
   echo "CLANG_VERSION=$CLANG_VERSION"
   echo "CLANG_PIN_HASH=$CLANG_PIN_HASH"
   echo "PACKAGING_TOOLS_KEY=$PACKAGING_TOOLS_KEY"
@@ -390,6 +409,7 @@ esac
   echo "- Device codenames: $DEVICE_CODENAMES"
   echo "- Accepted device IDs: $DEVICE_NAMES"
   echo "- Source: $SOURCE_NAME"
+  if [[ -n "$ROM_RELEASE" ]]; then echo "- ROM release: \`$ROM_RELEASE\`"; fi
   echo "- Branch: $KERNEL_BRANCH"
   echo "- Kernel commit: \`${KERNEL_COMMIT}\`"
   echo "- Modules branch: $MODULES_BRANCH"

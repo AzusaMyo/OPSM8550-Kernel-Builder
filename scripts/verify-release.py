@@ -98,6 +98,7 @@ def verify():
                         supported_android_versions=lock["SUPPORTED_ANDROID_VERSIONS"],
                         android_batch_build=lock["ANDROID_BATCH_BUILD"] == "1",
                         rom_gki_module_compat=lock["ROM_GKI_MODULE_COMPAT"] == "1",
+                        rom_release=lock["ROM_RELEASE"],
                         branch=lock["KERNEL_BRANCH"], modules_branch=lock["MODULES_BRANCH"],
                         kernel_commit=pair[0], modules_commit=pair[1], clang=lock["CLANG_VERSION"],
                         root_solution=job["ksu_type"], kernelsu_commit=job["ksu_commit"],

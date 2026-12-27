@@ -123,7 +123,7 @@ on:
         type: boolean
         default: false
       source_commits:
-        description: "Optional for any explicit single branch. Enter kernel SHA and modules SHA separated by a space"
+        description: "Source revision (optional). Select one explicit branch and enter a ROM ID from scripts/config/rom-releases.json or kernel SHA + space + modules SHA"
         required: false
         type: string
       op12_a16_source_commits:

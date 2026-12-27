@@ -191,7 +191,7 @@ build, verification and packaging pipeline, plus:
 | --- | --- |
 | Legacy branches | Older Android 12–15 branches not shown in the main workflow. |
 | Clang override | Pick a specific AOSP Clang. A mismatch with the recommendation emits a warning. Keep **Recommended** otherwise. |
-| `source_commits` | Reproduce a build: one explicit branch, then the kernel and modules commits as two full lowercase SHAs separated by a space (kernel first). Works for all profiles. |
+| `source_commits` | Select one explicit branch. Enter a [listed crDroid release ID](scripts/config/rom-releases.json) such as `crDroid-12.14-20261120-salami`, or two full lowercase SHAs separated by a space (kernel first) for any profile. Leave blank for branch tips. [Matching a ROM](docs/devices.md#reproducing-a-source-pair) |
 | `op12_a16_source_commits` | Legacy pin input for OnePlus 12 crDroid `16.0`. Fill in only one of the two commit inputs. |
 | `share_sources` | Fetch each branch once for multi-root batches. Compare job times before using it routinely. |
 | ROM GKI module compatibility | OnePlus 12 crDroid only. Experimental workaround for the `rfkill.ko` / Wi-Fi issue; weakens module protection. |

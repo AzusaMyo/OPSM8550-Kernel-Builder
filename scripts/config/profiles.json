@@ -83,7 +83,11 @@
       "soc": "sm8550",
       "target_name": "OnePlus 11 / 12R",
       "device_codenames": "salami aston astonc",
-      "device_names": "salami OP591BL1 OP594DL1 aston OP5D35L1 astonc OP5CF9L1",
+      "device_names_by_codename": {
+        "salami": "salami OP591BL1 OP594DL1",
+        "aston": "aston OP5D35L1",
+        "astonc": "astonc OP5CF9L1"
+      },
       "kernel_source": "crdroidandroid",
       "source_layout": "community-flat",
       "kernel_make_flags": "CONFIG_OPLUS_DEVICE_DTBS=y CONFIG_SALAMI_DTB=y CONFIG_ASTON_DTB=y"
