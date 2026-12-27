@@ -37,7 +37,7 @@
 
 1. **Fork** 本儲存庫，並在 Fork 儲存庫的 **Actions** 頁面啟用工作流程。
 2. 開啟 **Actions → Build OnePlus Kernel → Run workflow**（`build.yml`）。
-3. 依下表選擇五個選項：
+3. 依下表選擇六個選項：
 
 | 選項 | 選擇方法 |
 | --- | --- |
@@ -46,16 +46,33 @@
 | **Root solution** | 預設 `No root changes` 保留原始碼既有狀態（部分社群原始碼可能已內建 Root）。也可以選擇一個 Root 方案，或三合一批次建置。 |
 | **Root add-ons** | 預設 `None`，相容的 Root 方案可加上 SUSFS / NoMount / ZeroMount。不支援的組合會在規劃階段報錯。 |
 | **Build mode** | 初次嘗試或上游更新後，先選 `Patch/config validation only`。需要刷機包時再選 `Full build (artifact only)`。 |
-| **Performance profile** | 預設為 `Stock`，也可選擇 [A 日常、B 遊戲、C 省電或 D 均衡](docs/tuning.md)。 |
+| **Performance profile** | *實驗性功能。* 第一次建置請保留預設 `Stock`，之後再嘗試 [A 日常、B 遊戲、C 省電或 D 均衡](docs/tuning.md)。 |
 
 4. 執行完成後，於執行頁面下載 `kernel-package-*` 產物（保留 14 天），再依[刷機前檢查](#刷機前檢查)操作。
+5. 最簡單的刷入方式是在 Recovery 中透過 `adb sideload` 刷入：在手機上選擇 **Apply update → Apply from ADB**，再於電腦執行 `adb sideload <kernel-package>.zip`。
+6. Enjoy it！
 
 **範例：** OnePlus 11 或 12R 使用 crDroid 12（Android 16）時，選擇 `SM8550 | OnePlus 11 / 12R | crDroid` 與 `16.0`。crDroid 13（Android 17）則選擇 `17.0`。
 
 > [!NOTE]
 > crDroid 13 基於 Android 17，對應分支為 `17.0`，請勿與 Android 分支 `13.0` 混淆。
 
-主工作流程會自動選擇推薦的 Clang，並維持嚴格的 GKI 模組檢查。只有在需要舊分支、指定編譯器或固定原始碼提交時，才使用[進階建置](#進階建置)。
+主工作流程會自動選擇推薦的 Clang，並維持嚴格的 GKI 模組檢查。只有在需要舊分支、指定編譯器、固定原始碼提交，或下方的進階效能選項時，才使用[進階建置](#進階建置)。
+
+### 選用：實驗性效能調校
+
+確認 `Stock` 版本能在手機上正常開機與使用後，可開啟 **Build OnePlus Kernel (Advanced / Debug)**（`build-advanced.yml`）進一步調校。除了 A–D 預設外，還提供：
+
+| 選項 | 作用 |
+| --- | --- |
+| `Performance` 預設 | 開啟 MGLRU、關閉 Lazy RCU、使用 Full Clang LTO，並附帶手動套用的 15% top-app 最低使用率與 swappiness 80。 |
+| 建置期覆寫 | `mglru`、`rcu_lazy`、`debug_checks`、`lto`（Full / Thin）、`optimization`（O2 / O3）與 `tcp_bbr`，會直接編譯進核心。 |
+| 手動執行期設定 | `cpu_uclamp`、`swappiness`、`zram` 與 `io_scheduler`，寫入刷機包內選用的 `performance.sh`。安裝程式**永遠不會**自動執行，需自行以 Root 套用。 |
+
+每個覆寫項預設為 `Preset`（跟隨所選預設）。選 `Stock` 則該項保留上游行為，選擇具體值則覆寫預設。
+
+> [!TIP]
+> 一次只改一個選項，並先執行 `Patch/config validation only`。請以相同分支、Root 與原始碼提交的 `Stock` 版本作為對照，實際在手機上量測後再日常使用。LTO 與 O3 最容易導致建置失敗或部分場景效能退步。各選項說明與手機端驗證方式請見 [docs/tuning.md](docs/tuning.md)（英文）。
 
 ## 選擇建置組態
 

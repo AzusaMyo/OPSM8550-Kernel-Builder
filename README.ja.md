@@ -37,7 +37,7 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 
 1. このリポジトリを **Fork** し、Fork 先の **Actions** タブでワークフローを有効にします。
 2. **Actions → Build OnePlus Kernel → Run workflow**（`build.yml`）を開きます。
-3. 次の 5 項目を選びます。
+3. 次の 6 項目を選びます。
 
 | 項目 | 選び方 |
 | --- | --- |
@@ -46,16 +46,33 @@ Snapdragon 7 Gen 3（SM7550）、8 Gen 1（SM8450）、8 Gen 2（SM8550）、8 G
 | **Root solution** | 既定の `No root changes` はソースをそのまま使います（一部のコミュニティソースには root が組み込み済みです）。root 実装を 1 つ選ぶか、3 種一括ビルドを選ぶこともできます。 |
 | **Root add-ons** | 既定は `None`。対応する root 実装には SUSFS / NoMount / ZeroMount を追加できます。無効な組み合わせは計画段階でエラーになります。 |
 | **Build mode** | 初回や上流の更新後は、まず `Patch/config validation only` を実行してください。ZIP が必要なときは `Full build (artifact only)` を選びます。 |
-| **Performance profile** | 既定の `Stock` に加え、[A 日常、B ゲーム、C 省電力、D バランス](docs/tuning.md) から選べます。 |
+| **Performance profile** | *実験的機能です。* 初回は既定の `Stock` のままにしてください。その後、[A 日常、B ゲーム、C 省電力、D バランス](docs/tuning.md) を試せます。 |
 
 4. 実行が終わったら、実行ページから `kernel-package-*` アーティファクト（保存期間 14 日）をダウンロードし、[書き込み前の確認](#書き込み前の確認)に進みます。
+5. 最も簡単な書き込み方法は、リカバリーから `adb sideload` で書き込むことです。端末で **Apply update → Apply from ADB** を選び、PC で `adb sideload <kernel-package>.zip` を実行します。
+6. Enjoy it！
 
 **例：** OnePlus 11 または 12R で crDroid 12（Android 16）を使っている場合は、`SM8550 | OnePlus 11 / 12R | crDroid` と `16.0` を選びます。crDroid 13（Android 17）なら `17.0` です。
 
 > [!NOTE]
 > crDroid 13 は Android 17 ベースで、対応するブランチは `17.0` です。Android のブランチ `13.0` と混同しないでください。
 
-メインのワークフローは推奨の Clang を自動で選び、厳格な GKI モジュールチェックを維持します。旧ブランチ、コンパイラの指定、ソースコミットの固定が必要な場合のみ [Advanced ワークフロー](#advanced-ワークフロー)を使ってください。
+メインのワークフローは推奨の Clang を自動で選び、厳格な GKI モジュールチェックを維持します。旧ブランチ、コンパイラの指定、ソースコミットの固定、または下記の追加パフォーマンス設定が必要な場合のみ [Advanced ワークフロー](#advanced-ワークフロー)を使ってください。
+
+### 任意：実験的なパフォーマンス調整
+
+`Stock` ビルドが端末で正常に起動・動作することを確認したら、**Build OnePlus Kernel (Advanced / Debug)**（`build-advanced.yml`）でさらに調整できます。A〜D プリセットに加えて、次の項目があります。
+
+| 項目 | 内容 |
+| --- | --- |
+| `Performance` プリセット | MGLRU 有効、Lazy RCU 無効、Full Clang LTO。手動適用の top-app 最小使用率 15% と swappiness 80 も含みます。 |
+| ビルド時の個別設定 | `mglru`、`rcu_lazy`、`debug_checks`、`lto`（Full / Thin）、`optimization`（O2 / O3）、`tcp_bbr`。カーネルに直接組み込まれます。 |
+| 手動のランタイム設定 | `cpu_uclamp`、`swappiness`、`zram`、`io_scheduler`。ZIP 内の任意の `performance.sh` に書き込まれます。インストーラーが実行することは**ありません**。root で自分で適用してください。 |
+
+各個別設定の既定値は `Preset`（選んだプリセットに従う）です。`Stock` を選ぶとその項目は上流の動作のまま、具体的な値を選ぶとプリセットを上書きします。
+
+> [!TIP]
+> 一度に変更する項目は 1 つにし、まず `Patch/config validation only` を実行してください。同じブランチ、root、ソースコミットの `Stock` ビルドと比較し、端末で計測してから日常利用に移ってください。LTO と O3 は、ビルド失敗や一部の処理での性能低下を最も起こしやすい設定です。各項目の詳細と端末での確認方法は [docs/tuning.md](docs/tuning.md)（英語）を参照してください。
 
 ## ビルドプロファイルの選び方
 

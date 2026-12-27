@@ -44,7 +44,7 @@ provenance manifest and checksums.
 
 1. **Fork** this repository and enable workflows in your fork's **Actions** tab.
 2. Open **Actions → Build OnePlus Kernel → Run workflow** (`build.yml`).
-3. Choose five settings:
+3. Choose six settings:
 
 | Setting | What to choose |
 | --- | --- |
@@ -53,17 +53,45 @@ provenance manifest and checksums.
 | **Root solution** | `No root changes` keeps the source as-is (some community sources already bundle a root). Otherwise pick an engine or the three-root batch. |
 | **Root add-ons** | `None`, or SUSFS / NoMount / ZeroMount for compatible engines. Invalid combinations fail during planning. |
 | **Build mode** | For a first try or after an upstream update, run `Patch/config validation only`. Then use `Full build (artifact only)` to get a ZIP. |
-| **Performance profile** | Keep `Stock` (default) or try [A - Daily, B - Gaming, C - Battery or D - Balanced](docs/tuning.md). |
+| **Performance profile** | *Experimental.* Keep `Stock` (default) for your first build. Later you can try [A - Daily, B - Gaming, C - Battery or D - Balanced](docs/tuning.md). |
 
 4. When the run finishes, download the `kernel-package-*` artifact from the run
    page (kept for 14 days) and go through [Before flashing](#before-flashing).
+5. The simplest way to flash is from recovery with `adb sideload`: choose
+   **Apply update → Apply from ADB** on the phone, then run
+   `adb sideload <kernel-package>.zip` on your computer.
+6. Enjoy it!
 
 **Example:** OnePlus 11 or 12R on crDroid 12 (Android 16) →
 `SM8550 | OnePlus 11 / 12R | crDroid` + `16.0`. For crDroid 13 (Android 17), use `17.0`.
 
 The main workflow selects the recommended Clang automatically and keeps strict
 GKI module checks. Use the [Advanced workflow](#advanced-workflow) only for
-legacy branches, compiler overrides or pinned source commits.
+legacy branches, compiler overrides, pinned source commits or the extra
+performance options below.
+
+### Optional: experimental performance tuning
+
+Once a `Stock` build boots and works on your phone, open
+**Build OnePlus Kernel (Advanced / Debug)** (`build-advanced.yml`) to fine-tune
+it. Besides the A–D presets, it offers:
+
+| Option | What it does |
+| --- | --- |
+| `Performance` preset | MGLRU on, lazy RCU off, Full Clang LTO, plus manual 15% top-app minimum and swappiness 80. |
+| Build-time overrides | `mglru`, `rcu_lazy`, `debug_checks`, `lto` (Full / Thin), `optimization` (O2 / O3) and `tcp_bbr`. Each one is compiled into the kernel. |
+| Manual runtime settings | `cpu_uclamp`, `swappiness`, `zram` and `io_scheduler`. Stored in an optional `performance.sh` inside the ZIP. The installer **never** runs it; you apply it yourself with root. |
+
+Each override defaults to `Preset` (follow the chosen preset). Pick `Stock` to
+keep upstream behaviour for that setting, or an explicit value to override it.
+
+> [!TIP]
+> Change one setting at a time and run `Patch/config validation only` first.
+> Compare against a `Stock` build of the same branch, root and source commits,
+> and measure on your device before using it daily. LTO and O3 are the most
+> likely to break a build or regress some workloads. See
+> [docs/tuning.md](docs/tuning.md) for every option and how to verify it on the
+> phone.
 
 ## Choose a build profile
 
