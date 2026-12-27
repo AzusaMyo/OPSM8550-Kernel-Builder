@@ -99,7 +99,7 @@ OnePlus 12 で Resurrected Remix（Android 17）を使う場合は、**Auto (rec
 | `Batch (SukiSU + BakaSU + KernelSU-Next)` | 🧪 | 🧪 | 🧪 | 🧪 | — |
 
 - **SUSFS** はアプリから root の痕跡を隠します。**NoMount** と **ZeroMount** はマウントの代わりに VFS パスをリダイレクトする仕組みで、両者を同時に有効にすることはありません。
-- **対応するマネージャーアプリを使ってください。** FinaSU には対応する v2.2.0 マネージャーが必要です。カーネルとマネージャーは同時に更新してください。
+- **対応するマネージャーアプリを使ってください。** FinaSU には対応する v2.2.1 マネージャーが必要です。カーネルとマネージャーは同時に更新してください。
 - 一括ビルドでは、選んだアドオンを付けて 3 つの root 実装ごとに 1 つずつビルドします。
 
 固定リビジョン、マネージャーとの対応、UAPI バージョン、root 実装ごとの詳細は [docs/root.md](docs/root.md) を参照してください。
@@ -191,7 +191,7 @@ ZIP はビルドしたブランチの Android バージョンのみを受け付�
 <details>
 <summary><b>FinaSU マネージャーが「未インストール」と表示する</b></summary>
 
-[docs/root.md](docs/root.md#finasu) に記載されている対応の FinaSU v2.2.0 マネージャーをインストールし、カーネルとマネージャーを同時に更新してください。
+[docs/root.md](docs/root.md#finasu) に記載されている対応の FinaSU v2.2.1 マネージャーをインストールし、カーネルとマネージャーを同時に更新してください。
 </details>
 
 <details>

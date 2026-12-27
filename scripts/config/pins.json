@@ -86,12 +86,12 @@
   },
   "finasu": {
     "repo": "https://github.com/LyraVoid/FinaSU.git",
-    "release": "v2.2.0",
-    "commit": "708bf72d7864dbcb3c20ff79f09b756e5ce587eb",
+    "release": "v2.2.1",
+    "commit": "1da3052fbf4020d8887cd405555512fb7f7e42b6",
     "nomount_api": "24",
-    "manager_apk": "FinaSU_v2.2.0_33457-release.apk",
-    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.2.0/FinaSU_v2.2.0_33457-release.apk",
-    "manager_apk_sha256": "1c0803f9137e9317e81002742451ed4e07523c78932f1e4739b9711160e32bf3",
+    "manager_apk": "FinaSU_v2.2.1_33463-release.apk",
+    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.2.1/FinaSU_v2.2.1_33463-release.apk",
+    "manager_apk_sha256": "bd5d400c924ffd3d04065ffa03c648eb50dea50385c7a7fa0cfbeac02ae9cea8",
     "manager_cert_size": "0x02cc",
     "manager_cert_sha256": "2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458",
     "susfs_commits": {
