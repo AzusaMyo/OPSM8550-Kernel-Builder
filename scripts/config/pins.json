@@ -86,12 +86,12 @@
   },
   "finasu": {
     "repo": "https://github.com/LyraVoid/FinaSU.git",
-    "release": "v2.2.1",
-    "commit": "1da3052fbf4020d8887cd405555512fb7f7e42b6",
+    "release": "v2.2.2",
+    "commit": "28f435b1557d367438de92de08548660332f9ad0",
     "nomount_api": "24",
-    "manager_apk": "FinaSU_v2.2.1_33463-release.apk",
-    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.2.1/FinaSU_v2.2.1_33463-release.apk",
-    "manager_apk_sha256": "bd5d400c924ffd3d04065ffa03c648eb50dea50385c7a7fa0cfbeac02ae9cea8",
+    "manager_apk": "FinaSU_v2.2.2_33467-release.apk",
+    "manager_url": "https://github.com/LyraVoid/FinaSU/releases/download/v2.2.2/FinaSU_v2.2.2_33467-release.apk",
+    "manager_apk_sha256": "a85b237c80fedaa30392147ddd5de2d3c9ced40f64217df37f1b9cbb563f4a9c",
     "manager_cert_size": "0x02cc",
     "manager_cert_sha256": "2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458",
     "susfs_commits": {
@@ -110,10 +110,10 @@
   "susfs": {
     "repo": "https://gitlab.com/simonpunk/susfs4ksu.git",
     "v24_commits": {
-      "gki-android13-5.10": "8773d30221f1e5d9acb27bac0d30dc5ff64b8278",
-      "gki-android13-5.15": "c5bef918803b70f1852cdd954665cddc1d8d7c6e",
-      "gki-android14-5.15": "65b1bbeb2eceec20f877f4dc7ad181b8dbc46141",
-      "gki-android14-6.1": "7489a211543e2a2b22f95d3c2f971ba642ecbe31"
+      "gki-android13-5.10": "ff673efb2a5b76ac6ee936d0f426ff94d85580a8",
+      "gki-android13-5.15": "dda7ee78c6855d6ebb21bea169ec067ff5286885",
+      "gki-android14-5.15": "337dc484ecbb971aa897282b559c5fd76cd9f945",
+      "gki-android14-6.1": "8e40074a7961d44c71500c46957352da448a2030"
     },
     "su_session_v23_commits": {
       "gki-android13-5.10": "7b08b969e3577d282b352a267cb343b02b707d2a",
