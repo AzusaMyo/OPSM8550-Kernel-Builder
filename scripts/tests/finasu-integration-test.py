@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the real pinned cleanup function and preinit artifact gates."""
+"""Exercise the pinned FinaSU compatibility patch and preinit artifact gates."""
 import os
 from pathlib import Path
 import re
@@ -28,10 +28,16 @@ with tempfile.TemporaryDirectory() as temporary:
     repo = fixture / "FinaSU"
     subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "-q", "--shared", str(source), str(repo)], check=True)
     original = (repo / "kernel/feature/netisolate.c").read_text()
+    path_hide = repo / "kernel/feature/path_hide.c"
+    missing_helper = "susfs_is_fuse_dirent_sus_path"
+    assert missing_helper in path_hide.read_text()
     apply_patch(repo)
     patched = (repo / "kernel/feature/netisolate.c").read_text()
+    patched_filter = path_hide.read_text()
+    assert missing_helper not in patched_filter, "Unresolved SUSFS reference in FinaSU"
     apply_patch(repo)
     assert (repo / "kernel/feature/netisolate.c").read_text() == patched
+    assert path_hide.read_text() == patched_filter
 
     # Compile the real upstream exit function with its real 2064-byte UAPI
     # structure. An opaque publisher prevents the optimizer hiding the stack

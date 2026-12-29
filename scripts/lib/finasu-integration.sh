@@ -16,12 +16,15 @@ apply_finasu_compat() {
     echo "::error::FinaSU compatibility patch requires $FINASU_RELEASE ($FINASU_COMMIT)."
     return 1
   fi
-  patch_file="${_FINASU_INTEGRATION_LIB_DIR}/../patches/finasu-netisolate-stack.patch"
+  patch_file="${_FINASU_INTEGRATION_LIB_DIR}/../patches/finasu-compat.patch"
   if ! git -C "$KSU_REPO_DIR" apply --reverse --check "$patch_file" 2>/dev/null; then
     git -C "$KSU_REPO_DIR" apply --check "$patch_file" || return 1
     git -C "$KSU_REPO_DIR" apply "$patch_file" || return 1
   fi
   echo '[+] FinaSU netisolate cleanup uses a read-only empty policy instead of a 2064-byte stack temporary.'
+  if [[ "$ENABLE_SUSFS" == 1 ]]; then
+    echo '[+] FinaSU leaves directory entries visible on inode cache misses because pinned SUSFS lacks the FUSE fallback.'
+  fi
 }
 
 verify_finasu_susfs_inputs() {

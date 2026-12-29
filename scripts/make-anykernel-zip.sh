@@ -234,7 +234,7 @@ jq -n \
   --arg manager_release "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_RELEASE" || true)" \
   --arg manager_apk_url "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_MANAGER_URL" || true)" \
   --arg manager_apk_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && echo "$FINASU_MANAGER_APK_SHA256" || true)" \
-  --arg finasu_compat_patch_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && sha256sum "${SCRIPT_DIR}/patches/finasu-netisolate-stack.patch" | awk '{print $1}' || true)" \
+  --arg finasu_compat_patch_sha256 "$([[ "$ROOT_FLAVOR" == finasu ]] && sha256sum "${SCRIPT_DIR}/patches/finasu-compat.patch" | awk '{print $1}' || true)" \
   --arg finasu_hook_backend "$FINASU_HOOK_BACKEND" \
   --arg susfs_ref "$SUSFS_REF" \
   --arg susfs_commit "$SUSFS_COMMIT" \

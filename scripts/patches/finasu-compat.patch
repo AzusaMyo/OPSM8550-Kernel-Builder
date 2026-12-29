@@ -1,0 +1,28 @@
+diff --git a/kernel/feature/netisolate.c b/kernel/feature/netisolate.c
+--- a/kernel/feature/netisolate.c
++++ b/kernel/feature/netisolate.c
+@@ -752,7 +752,9 @@ int __init ksu_netisolate_init(void)
+ void ksu_netisolate_exit(void)
+ {
++    static const struct ksu_netisolate_policies disabled;
++
+     mutex_lock(&ni_lifecycle_lock);
+     WRITE_ONCE(ni_stopping, true);
+-    ni_publish_locked(&(struct ksu_netisolate_policies){});
++    ni_publish_locked(&disabled);
+     {
+         int ret = ni_uninstall_hooks_locked();
+diff --git a/kernel/feature/path_hide.c b/kernel/feature/path_hide.c
+--- a/kernel/feature/path_hide.c
++++ b/kernel/feature/path_hide.c
+@@ -37,4 +37,3 @@
+ #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+-extern bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino);
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+ extern bool susfs_is_inode_sus_path(struct mnt_idmap *idmap, struct inode *inode);
+@@ -937,4 +936,4 @@
+     if (!inode)
+-        return susfs_is_fuse_dirent_sus_path(sb, ino);
++        return false; /* Pinned SUSFS has no FUSE dirent helper. */
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+     hidden = susfs_is_inode_sus_path(file_mnt_idmap(dir), inode);

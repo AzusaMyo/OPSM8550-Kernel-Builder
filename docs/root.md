@@ -101,6 +101,10 @@ pinned snapshot matches FinaSU's Kconfig and command dispatcher. The v2.2.2
 Manager supports `sus_path_uid_filter`, but the built-in driver lacks that
 command, so these presets keep the earlier snapshots listed below.
 
+The pinned SUSFS sources do not provide the FUSE directory entry helper that
+FinaSU v2.2.2 calls on an inode cache miss. The compatibility patch leaves
+those entries visible when no cached inode is available.
+
 | SUSFS target | Pinned commit |
 | --- | --- |
 | `gki-android13-5.10` | `1bea9e8fb4a64920f068e5da43f9751dfe601199` |
